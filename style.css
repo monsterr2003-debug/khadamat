@@ -159,21 +159,6 @@ img { max-width: 100%; }
 }
 .icon-btn:hover { background: var(--primary); color: #fff; }
 
-.login-btn {
-    background: linear-gradient(135deg, var(--primary), #3d6dff);
-    color: #fff;
-    padding: 0.65rem 1.3rem;
-    border-radius: 12px;
-    font-weight: 700;
-    font-size: 0.95rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    box-shadow: 0 4px 15px rgba(30, 94, 255, 0.3);
-    transition: transform 0.2s;
-}
-.login-btn:hover { transform: translateY(-2px); }
-
 /* ============ CONTAINER ============ */
 .container {
     max-width: 1400px;

@@ -44,7 +44,7 @@ ToolModules['images-to-pdf'] = {
                     reader.onload = e => {
                         images.push({ name: file.name, data: e.target.result });
                         const div = document.createElement('div');
-                        div.innerHTML = `<img src="${e.target.result}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;"><br><small>${file.name}</small>`;
+                        div.innerHTML = `<img src="${e.target.result}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;"><br><small>${escapeHTML(file.name)}</small>`;
                         $('imageList').appendChild(div);
                     };
                     reader.readAsDataURL(file);
@@ -127,7 +127,7 @@ ToolModules['merge-pdf'] = {
                     const arrayBuffer = await file.arrayBuffer();
                     pdfFiles.push({ name: file.name, data: arrayBuffer });
                     const div = document.createElement('div');
-                    div.innerHTML = `<i class="fas fa-file-pdf"></i> ${file.name} (${formatFileSize(file.size)})`;
+                    div.innerHTML = `<i class="fas fa-file-pdf"></i> ${escapeHTML(file.name)} (${formatFileSize(file.size)})`;
                     div.style.padding = '5px';
                     div.style.borderBottom = '1px solid var(--gray-light)';
                     $('pdfFileList').appendChild(div);

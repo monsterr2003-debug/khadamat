@@ -3,12 +3,36 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
-    <title>خدمات | أدوات ذكية مجانية - تحويل الصور، PDF، QR، والمزيد</title>
+    <title>Khadamat | أدوات وخدمات مجانية عبر الإنترنت</title>
 
-    <meta name="description" content="منصة أدوات ذكية مجانية: تحويل الصور، إزالة الخلفية، أدوات PDF، QR Code، باركود، استخراج النص من الصور OCR، وأدوات المطورين - تعمل مباشرة في متصفحك">
+    <meta name="description" content="Khadamat منصة أدوات وخدمات مجانية عبر الإنترنت: تعديل وضغط وتحويل الصور، أدوات PDF، QR Code، أدوات المطورين، وغيرها. استخدم الأدوات مباشرة دون تسجيل.">
     <meta name="keywords" content="تحويل الصور, ضغط PDF, إزالة خلفية, QR Code, باركود, OCR, استخراج النص, JSON, Base64">
     <meta name="theme-color" content="#1e5eff">
+    <meta name="robots" content="index,follow,max-image-preview:large">
+    <link rel="canonical" href="https://khadamat-tools.netlify.app/">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="ar_EG">
+    <meta property="og:site_name" content="Khadamat">
+    <meta property="og:title" content="Khadamat | أدوات وخدمات مجانية عبر الإنترنت">
+    <meta property="og:description" content="استخدم أدوات مجانية للصور وPDF وQR والمطورين مباشرة من متصفحك دون تسجيل.">
+    <meta property="og:url" content="https://khadamat-tools.netlify.app/">
+    <meta property="og:image" content="https://khadamat-tools.netlify.app/og-image.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Khadamat | أدوات وخدمات مجانية">
+    <meta name="twitter:description" content="أدوات مجانية للصور وPDF وQR والمطورين دون تسجيل.">
+    <meta name="twitter:image" content="https://khadamat-tools.netlify.app/og-image.png">
 
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "Khadamat",
+      "alternateName": "خدمات",
+      "url": "https://khadamat-tools.netlify.app/",
+      "inLanguage": ["ar", "en"],
+      "description": "منصة أدوات وخدمات مجانية للصور وملفات PDF وQR والمطورين."
+    }
+    </script>
     <!-- Google AdSense -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2811989436900408" crossorigin="anonymous"></script>
 
@@ -34,6 +58,13 @@
 
     <!-- Main CSS -->
     <link rel="stylesheet" href="style.css">
+    <style>
+      .share-dialog-content{position:relative}
+      .share-close{position:absolute;top:10px;left:14px;border:0;background:transparent;font-size:28px;cursor:pointer}
+      .share-options{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+      .share-options a,.share-options button{display:inline-flex;align-items:center;justify-content:center;padding:11px 16px;border:0;border-radius:10px;background:#1e5eff;color:#fff;text-decoration:none;cursor:pointer;font:inherit}
+      .share-options a:nth-child(2){background:#159b50}.share-options a:nth-child(3){background:#168bd2}
+    </style>
 </head>
 <body>
 
@@ -44,7 +75,7 @@
     </div>
 
     <!-- WhatsApp Floating Button -->
-    <a href="https://wa.me/201150603363" class="whatsapp-float" target="_blank" aria-label="واتساب">
+    <a href="https://wa.me/201150603363" class="whatsapp-float" target="_blank" rel="noopener noreferrer" aria-label="واتساب">
         <i class="fab fa-whatsapp"></i>
     </a>
 
@@ -63,7 +94,9 @@
                 <li><a href="#" onclick="showContactPage();return false;"><i class="fas fa-envelope"></i> اتصل بنا</a></li>
             </ul>
 
-            
+            <div class="nav-controls">
+                <button class="icon-btn" id="shareSiteBtn" aria-label="مشاركة الموقع"><i class="fas fa-share-alt"></i></button>
+            </div>
         </div>
     </nav>
 
@@ -95,60 +128,7 @@
                     </div>
                 </div>
             </section>
-
-            <!-- ========== TV AD SCREEN ========== -->
-            <section class="tv-ad-section" id="tvAdSection">
-                <div class="tv-container">
-                    <div class="tv-frame">
-                        <div class="tv-screen" id="tvScreen">
-                            <!-- شريط البث المباشر -->
-                            <div class="tv-live">
-                                <span class="live-dot"></span>
-                                <span>مباشر</span>
-                            </div>
-                            <!-- الإعلانات المتجددة -->
-                            <div class="tv-ad-rotator" id="tvAdRotator">
-                                <div class="tv-ad-slide active">
-                                    <ins class="adsbygoogle"
-                                         style="display:block;width:100%;height:100%;"
-                                         data-ad-client="ca-pub-2811989436900408"
-                                         data-ad-slot="1234567890"
-                                         data-ad-format="auto"
-                                         data-full-width-responsive="true"></ins>
-                                    <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-                                </div>
-                                <div class="tv-ad-slide">
-                                    <ins class="adsbygoogle"
-                                         style="display:block;width:100%;height:100%;"
-                                         data-ad-client="ca-pub-2811989436900408"
-                                         data-ad-slot="1234567891"
-                                         data-ad-format="auto"
-                                         data-full-width-responsive="true"></ins>
-                                    <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-                                </div>
-                                <div class="tv-ad-slide">
-                                    <ins class="adsbygoogle"
-                                         style="display:block;width:100%;height:100%;"
-                                         data-ad-client="ca-pub-2811989436900408"
-                                         data-ad-slot="1234567892"
-                                         data-ad-format="auto"
-                                         data-full-width-responsive="true"></ins>
-                                    <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-                                </div>
-                            </div>
-                            <!-- وميض الشاشة -->
-                            <div class="tv-shine"></div>
-                        </div>
-                        <!-- حامل الشاشة -->
-                        <div class="tv-stand">
-                            <div class="tv-stand-neck"></div>
-                            <div class="tv-stand-base"></div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- FEATURED TOOLS -->
+<!-- FEATURED TOOLS -->
             <section class="featured-section">
                 <div class="section-head">
                     <h2><i class="fas fa-star"></i> الأدوات المميزة</h2>
@@ -238,9 +218,9 @@
                 <div class="info-body">
                     <p>يسعدنا تواصلك معنا عبر أي من الوسائل التالية:</p>
                     <ul style="list-style:none;padding:1rem 0;">
-                        <li style="margin-bottom:1rem;"><i class="fab fa-whatsapp" style="color:#25d366;font-size:1.5rem;"></i> واتساب: <a href="https://wa.me/201150603363" target="_blank">201150603363+</a></li>
-                        <li style="margin-bottom:1rem;"><i class="fas fa-envelope" style="color:var(--primary);font-size:1.5rem;"></i> البريد الإلكتروني: info@khadamat.com</li>
-                        <li style="margin-bottom:1rem;"><i class="fas fa-phone" style="color:var(--primary);font-size:1.5rem;"></i> الهاتف: 01012345678</li>
+                        <li style="margin-bottom:1rem;"><i class="fab fa-whatsapp" style="color:#25d366;font-size:1.5rem;"></i> واتساب: <a href="https://wa.me/201150603363" target="_blank" rel="noopener noreferrer">+20 1150603363</a></li>
+                        <li style="margin-bottom:1rem;"><i class="fas fa-envelope" style="color:var(--primary);font-size:1.5rem;"></i> البريد الإلكتروني: <a href="mailto:draculla2o24@gmail.com">draculla2o24@gmail.com</a></li>
+                        <li style="margin-bottom:1rem;"><i class="fas fa-phone" style="color:var(--primary);font-size:1.5rem;"></i> الهاتف: <a href="tel:+201150603363">01150603363</a></li>
                     </ul>
                 </div>
             </div>
@@ -268,26 +248,23 @@
         </div>
     </div>
 
-    <!-- ================= AD MODAL ================= -->
-    <div id="adModal" class="modal">
-        <div class="modal-content">
-            <i class="fas fa-ad" style="font-size: 3rem; color: var(--accent);"></i>
-            <h3>إعلان ممول</h3>
-            <p>يرجى مشاهدة الإعلان لاستكمال العملية. شكراً لدعمكم!</p>
-            <div class="ad-container" id="adContainer">
-                <ins class="adsbygoogle"
-                    style="display:block"
-                    data-ad-client="ca-pub-2811989436900408"
-                    data-ad-slot="1234567890"
-                    data-ad-format="auto"
-                    data-full-width-responsive="true"></ins>
+    <!-- Share dialog -->
+    <div id="shareDialog" class="modal" role="dialog" aria-modal="true" aria-labelledby="shareDialogTitle">
+        <div class="modal-content share-dialog-content">
+            <button type="button" class="share-close" id="shareCloseBtn" aria-label="إغلاق">×</button>
+            <h3 id="shareDialogTitle">شارك موقع Khadamat</h3>
+            <p>اختر منصة لمشاركة رابط الموقع معها.</p>
+            <div class="share-options">
+                <a href="https://www.facebook.com/sharer/sharer.php?u=https%3A%2F%2Fkhadamat-tools.netlify.app%2F" target="_blank" rel="noopener noreferrer" aria-label="مشاركة عبر فيسبوك">Facebook</a>
+                <a href="https://wa.me/?text=https%3A%2F%2Fkhadamat-tools.netlify.app%2F" target="_blank" rel="noopener noreferrer" aria-label="مشاركة عبر واتساب">WhatsApp</a>
+                <a href="https://t.me/share/url?url=https%3A%2F%2Fkhadamat-tools.netlify.app%2F" target="_blank" rel="noopener noreferrer" aria-label="مشاركة عبر تيليجرام">Telegram</a>
+                <a href="https://twitter.com/intent/tweet?url=https%3A%2F%2Fkhadamat-tools.netlify.app%2F" target="_blank" rel="noopener noreferrer" aria-label="مشاركة عبر إكس">X</a>
+                <button type="button" id="copySiteLinkBtn">نسخ الرابط</button>
+                <button type="button" id="nativeShareBtn">مشاركة المزيد</button>
             </div>
-            <div class="ad-timer" id="adTimer">سيتم إغلاق الإعلان تلقائياً خلال <span id="countdown">5</span> ثوانٍ</div>
-            <button class="close-ad" id="closeAdBtn">انتظر 5 ثوانٍ...</button>
         </div>
     </div>
-
-    <!-- ================= FOOTER ================= -->
+<!-- ================= FOOTER ================= -->
     <footer>
         <div class="footer-main">
             <div class="footer-col footer-brand">
@@ -301,9 +278,9 @@
             <div class="footer-col">
                 <h4>معلومات التواصل</h4>
                 <ul>
-                    <li><i class="fas fa-phone"></i> 01012345678</li>
-                    <li><i class="fas fa-envelope"></i> info@khadamat.com</li>
-                    <li><i class="fas fa-map-marker-alt"></i> مصر - القاهرة</li>
+                    <li><i class="fas fa-phone"></i> <a href="tel:+201150603363">01150603363</a></li>
+                    <li><i class="fas fa-envelope"></i> <a href="mailto:draculla2o24@gmail.com">draculla2o24@gmail.com</a></li>
+                    
                 </ul>
             </div>
 
@@ -320,15 +297,12 @@
             <div class="footer-col">
                 <h4>تابعنا على</h4>
                 <div class="social-links">
-                    <a href="https://www.facebook.com/" target="_blank" aria-label="فيسبوك"><i class="fab fa-facebook-f"></i></a>
-                    <a href="https://twitter.com/" target="_blank" aria-label="تويتر"><i class="fab fa-twitter"></i></a>
-                    <a href="https://www.instagram.com/" target="_blank" aria-label="انستقرام"><i class="fab fa-instagram"></i></a>
-                    <a href="https://www.youtube.com/" target="_blank" aria-label="يوتيوب"><i class="fab fa-youtube"></i></a>
+                    <a href="https://www.facebook.com/share/1KsRVvbgoH/" target="_blank" rel="noopener noreferrer" aria-label="فيسبوك"><i class="fab fa-facebook-f"></i></a>
                 </div>
             </div>
         </div>
         <div class="footer-bottom">
-            <p>© 2025 خدمات . جميع الحقوق محفوظة</p>
+            <p>© 2026 Khadamat. جميع الحقوق محفوظة. الموقع مجاني، تم تطويره وبرمجته بواسطة عبدالله، وجميع حقوق الملكية محفوظة له.</p>
         </div>
     </footer>
 

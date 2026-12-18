@@ -492,17 +492,23 @@ ToolModules['instagram-downloader'] = {
         $('getInstagramBtn').onclick = () => {
             const url = $('instagramUrl').value.trim();
             if (!url) { showToast('أدخل رابط المنشور', 'error'); return; }
-            if (!/instagram\.com\/(p|reel|tv)\//.test(url)) {
+            let parsedUrl;
+            try { parsedUrl = new URL(url); } catch (_) {
+                showToast('أدخل رابط Instagram صالحاً', 'error'); return;
+            }
+            if (!['instagram.com', 'www.instagram.com'].includes(parsedUrl.hostname.toLowerCase()) ||
+                !/^\/(p|reel|tv)\/[A-Za-z0-9_-]+\/?$/.test(parsedUrl.pathname)) {
                 showToast('الرابط لا يبدو رابط منشور Instagram صحيح', 'error');
                 return;
             }
+            const safeInstagramUrl = parsedUrl.href;
 
             $('instagramPreview').innerHTML = `
                 <div style="text-align:center;">
                     <i class="fab fa-instagram" style="font-size:3rem;color:#E1306C;display:block;margin-bottom:0.7rem;"></i>
                     <p style="margin-bottom:0.7rem;">رابط المنشور:</p>
-                    <p style="word-break:break-all;font-size:0.85rem;color:var(--text-light);direction:ltr;">${url}</p>
-                    <a href="${url}" target="_blank" class="btn btn-primary" style="margin-top:0.8rem;">
+                    <p style="word-break:break-all;font-size:0.85rem;color:var(--text-light);direction:ltr;">${escapeHTML(safeInstagramUrl)}</p>
+                    <a href="${escapeHTML(safeInstagramUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="margin-top:0.8rem;">
                         فتح المنشور <i class="fas fa-external-link-alt"></i>
                     </a>
                 </div>

@@ -62,7 +62,7 @@ ToolModules['image-to-ico'] = {
                 const img = new Image();
                 img.onload = () => {
                     $('icoPreviewImg').src = e.target.result;
-                    $('icoPreviewInfo').innerHTML = `${file.name} (${formatFileSize(file.size)})`;
+                    $('icoPreviewInfo').innerHTML = `${escapeHTML(file.name)} (${formatFileSize(file.size)})`;
                     $('icoPreview').style.display = 'block';
 
                     const sizes = [16, 32, 48, 64, 128, 256];

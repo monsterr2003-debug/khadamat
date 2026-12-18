@@ -11,7 +11,13 @@ let lastAdTime = 0;
 let pendingAction = null;
 let currentToolId = null;
 let currentSection = 'images';
-let userHistory = JSON.parse(localStorage.getItem('toolHistory') || '[]');
+let userHistory = [];
+try {
+    const storedHistory = JSON.parse(localStorage.getItem('toolHistory') || '[]');
+    userHistory = Array.isArray(storedHistory) ? storedHistory.slice(0, 20) : [];
+} catch (_) {
+    userHistory = [];
+}
 
 // ========== UI Helpers ==========
 function showLoading(show = true) {
@@ -27,7 +33,9 @@ function showToast(message, type = 'success') {
     const icon = type === 'success' ? 'fa-check-circle'
                : type === 'error' ? 'fa-exclamation-circle'
                : 'fa-info-circle';
-    toast.innerHTML = `<i class="fas ${icon}"></i> ${message}`;
+    const iconEl = document.createElement('i');
+    iconEl.className = `fas ${icon}`;
+    toast.append(iconEl, document.createTextNode(` ${String(message)}`));
     document.body.appendChild(toast);
     setTimeout(() => {
         toast.style.animation = 'slideOut 0.3s ease';
@@ -54,54 +62,14 @@ function downloadBlob(blob, filename) {
 function addToHistory(toolName, result) {
     userHistory.unshift({ tool: toolName, result, timestamp: new Date().toISOString(), id: Date.now() });
     if (userHistory.length > 20) userHistory.pop();
-    localStorage.setItem('toolHistory', JSON.stringify(userHistory));
+    try { localStorage.setItem('toolHistory', JSON.stringify(userHistory)); } catch (_) { /* التخزين المحلي قد يكون معطلاً */ }
 }
 
 // ========== Ads ==========
 function showAdBeforeAction(callback) {
-    const now = Date.now();
-    if (now - lastAdTime > 30000 || lastAdTime === 0) {
-        pendingAction = callback;
-        const modal = document.getElementById('adModal');
-        if (!modal) { callback(); return; }
-        modal.style.display = 'flex';
-        try { (adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
-
-        let seconds = 5;
-        const countdownSpan = document.getElementById('countdown');
-        const closeBtn = document.getElementById('closeAdBtn');
-        closeBtn.disabled = true;
-        closeBtn.style.opacity = '0.5';
-        closeBtn.innerText = 'انتظر 5 ثوانٍ...';
-
-        const timerInterval = setInterval(() => {
-            seconds--;
-            if (countdownSpan) countdownSpan.innerText = seconds;
-            if (seconds <= 0) {
-                clearInterval(timerInterval);
-                closeBtn.disabled = false;
-                closeBtn.style.opacity = '1';
-                closeBtn.innerText = 'استكمال العملية';
-            }
-        }, 1000);
-
-        closeBtn.addEventListener('click', () => {
-            clearInterval(timerInterval);
-            modal.style.display = 'none';
-            lastAdTime = Date.now();
-            if (pendingAction) { pendingAction(); pendingAction = null; }
-        }, { once: true });
-    } else {
-        callback();
-    }
+    // لا ينبغي إجبار الزائر على مشاهدة إعلان لاستخدام أداة مجانية.
+    if (typeof callback === 'function') callback();
 }
-
-// إغلاق المودال عند الضغط خارج المحتوى
-document.addEventListener('click', (e) => {
-    if (e.target.classList.contains('modal')) {
-        e.target.style.display = 'none';
-    }
-});
 
 // ========== TV Ad Rotator ==========
 let tvAdInterval = null;
@@ -157,7 +125,14 @@ function showAboutPage()   { showPage('aboutPage', 'من نحن'); }
 function updateBreadcrumbs(pageName) {
     const bread = document.getElementById('breadcrumbs');
     if (bread) {
-        bread.innerHTML = `<a href="#" onclick="showToolsPage();return false;"><i class="fas fa-home"></i> الرئيسية</a> / <span>${pageName}</span>`;
+        bread.textContent = '';
+        const home = document.createElement('a');
+        home.href = '#';
+        home.textContent = '⌂ الرئيسية';
+        home.addEventListener('click', (event) => { event.preventDefault(); showToolsPage(); });
+        const label = document.createElement('span');
+        label.textContent = ` / ${String(pageName)}`;
+        bread.append(home, label);
     }
 }
 
@@ -411,3 +386,66 @@ document.addEventListener('DOMContentLoaded', () => {
     updateBreadcrumbs('الرئيسية');
     initTvAds();
 });
+
+// ========== Site sharing ==========
+document.addEventListener('DOMContentLoaded', () => {
+    const dialog = document.getElementById('shareDialog');
+    const openBtn = document.getElementById('shareSiteBtn');
+    const closeBtn = document.getElementById('shareCloseBtn');
+    const copyBtn = document.getElementById('copySiteLinkBtn');
+    const nativeBtn = document.getElementById('nativeShareBtn');
+    const siteUrl = 'https://khadamat-tools.netlify.app/';
+
+    if (openBtn && dialog) openBtn.addEventListener('click', () => { dialog.style.display = 'flex'; });
+    if (closeBtn && dialog) closeBtn.addEventListener('click', () => { dialog.style.display = 'none'; });
+    if (dialog) dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.style.display = 'none'; });
+    if (copyBtn) copyBtn.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(siteUrl);
+            showToast('تم نسخ رابط الموقع', 'success');
+        } catch (_) {
+            showToast('تعذر النسخ تلقائياً. انسخ الرابط: ' + siteUrl, 'info');
+        }
+    });
+    if (nativeBtn) nativeBtn.addEventListener('click', async () => {
+        if (navigator.share) {
+            try { await navigator.share({ title: 'Khadamat', text: 'أدوات وخدمات مجانية', url: siteUrl }); } catch (_) {}
+        } else {
+            try { await navigator.clipboard.writeText(siteUrl); showToast('تم نسخ رابط الموقع', 'success'); }
+            catch (_) { showToast(siteUrl, 'info'); }
+        }
+    });
+});
+
+// Escape untrusted text before inserting it into HTML templates.
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+}
+
+// Client-side upload guard: limits size/count and rejects unsupported or active-content formats.
+// Browser-side checks are bypassable and do not replace server-side malware scanning.
+document.addEventListener('change', (event) => {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== 'file' || !input.files?.length) return;
+    const files = Array.from(input.files);
+    const accept = (input.getAttribute('accept') || '').toLowerCase();
+    const isPdfInput = accept.includes('.pdf') || files.some(f => f.type === 'application/pdf');
+    const maxSize = isPdfInput ? 50 * 1024 * 1024 : 20 * 1024 * 1024;
+    const maxCount = input.multiple ? 10 : 1;
+    const allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/bmp', 'image/heic', 'image/heif'];
+    const invalid = files.length > maxCount || files.some(file => {
+        if (!file.size || file.size > maxSize) return true;
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (isPdfInput) return file.type !== 'application/pdf' || ext !== 'pdf';
+        if (accept.includes('image')) return !allowedImageTypes.includes(file.type) || ['svg', 'svgz'].includes(ext);
+        return false;
+    });
+    if (invalid) {
+        input.value = '';
+        showToast(isPdfInput
+            ? 'ملف PDF غير مدعوم أو يتجاوز الحد المسموح (50MB / 10 ملفات).'
+            : 'ملف غير مدعوم أو يتجاوز الحد المسموح (20MB / 10 ملفات).', 'error');
+    }
+}, true);
