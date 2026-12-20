@@ -1,6 +1,6 @@
 // ============================================================
 // خدمات | tools-dev.js
-// 18 أداة مطورين
+// 25 أداة مطورين
 // ============================================================
 
 window.ToolModules = window.ToolModules || {};
@@ -764,11 +764,11 @@ ToolModules['text-diff'] = {
                 const la = linesA[i] ?? '';
                 const lb = linesB[i] ?? '';
                 if (la === lb) {
-                    html += `<div style="padding:2px 6px;">${escapeHtml(la) || '&nbsp;'}</div>`;
+                    html += `<div style="padding:2px 6px;">${escapeHTML(la) || '&nbsp;'}</div>`;
                 } else {
                     changes++;
-                    if (la) html += `<div style="background:#ffe5e5;color:#b91c1c;padding:2px 6px;">- ${escapeHtml(la)}</div>`;
-                    if (lb) html += `<div style="background:#e5f8e5;color:#166534;padding:2px 6px;">+ ${escapeHtml(lb)}</div>`;
+                    if (la) html += `<div style="background:#ffe5e5;color:#b91c1c;padding:2px 6px;">- ${escapeHTML(la)}</div>`;
+                    if (lb) html += `<div style="background:#e5f8e5;color:#166534;padding:2px 6px;">+ ${escapeHTML(lb)}</div>`;
                 }
             }
             $('diffOutput').innerHTML = html || '<div>النصوص متطابقة تماماً</div>';
@@ -776,9 +776,6 @@ ToolModules['text-diff'] = {
             addToHistory('مقارنة نصوص', `${changes} فرق`);
             showToast(changes ? `عدد الفروقات: ${changes}` : 'النصوص متطابقة', 'success');
         };
-        function escapeHtml(s) {
-            return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        }
     }
 };
 
@@ -931,5 +928,620 @@ ToolModules['random-name'] = {
     }
 };
 
-// ========== 18) تحويل Markdown إلى HTML (اختياري - بسيط) ==========
-ToolModules['random-name'] = ToolModules['random-name'] || ToolModules['random-name'];
+// ========== 18) JSON إلى CSV ==========
+ToolModules['json-to-csv'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>JSON (مصفوفة كائنات)</label>
+                <textarea id="jsonCsvInput" class="form-control" rows="6" placeholder='[{"name":"أحمد","age":30},{"name":"سارة","age":25}]' style="direction:ltr;text-align:left;"></textarea>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="jsonToCsvBtn">تحويل إلى CSV</button>
+                <button class="btn btn-success" id="copyCsvBtn">نسخ</button>
+                <button class="btn btn-info" id="downloadCsvBtn">تحميل .csv</button>
+            </div>
+            <div id="csvResult" class="result-box" style="display:none;">
+                <pre id="csvOutput" style="background:var(--white);padding:1rem;border-radius:8px;overflow:auto;direction:ltr;text-align:left;font-family:monospace;font-size:0.85rem;"></pre>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+
+        function toCsv(data) {
+            if (!Array.isArray(data) || data.length === 0) throw new Error('المصفوفة فارغة');
+            const headers = Array.from(new Set(data.flatMap(obj => Object.keys(obj))));
+            const escape = v => {
+                if (v === null || v === undefined) return '';
+                const s = String(v);
+                return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+            };
+            const rows = [headers.join(',')];
+            data.forEach(obj => {
+                rows.push(headers.map(h => escape(obj[h])).join(','));
+            });
+            return rows.join('\n');
+        }
+
+        $('jsonToCsvBtn').onclick = () => showAdBeforeAction(() => {
+            try {
+                const data = JSON.parse($('jsonCsvInput').value);
+                $('csvOutput').textContent = toCsv(data);
+                $('csvResult').style.display = 'block';
+                addToHistory('JSON→CSV', `${data.length} صف`);
+                showToast('تم التحويل', 'success');
+            } catch (e) {
+                showToast('خطأ: ' + e.message, 'error');
+            }
+        });
+
+        $('copyCsvBtn').onclick = () => {
+            const t = $('csvOutput').textContent;
+            if (!t) return showToast('حوّل أولاً', 'error');
+            navigator.clipboard.writeText(t);
+            showToast('تم النسخ', 'success');
+        };
+
+        $('downloadCsvBtn').onclick = () => {
+            const t = $('csvOutput').textContent;
+            if (!t) return showToast('حوّل أولاً', 'error');
+            const blob = new Blob(['\uFEFF' + t], { type: 'text/csv;charset=utf-8' });
+            downloadBlob(blob, `data_${Date.now()}.csv`);
+            showToast('تم التحميل', 'success');
+        };
+    }
+};
+
+// ========== 19) CSV إلى JSON ==========
+ToolModules['csv-to-json'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>CSV (الصف الأول عناوين الأعمدة)</label>
+                <textarea id="csvJsonInput" class="form-control" rows="6" placeholder="name,age\nأحمد,30\nسارة,25" style="direction:ltr;text-align:left;"></textarea>
+            </div>
+            <div class="form-group">
+                <label>الفاصل</label>
+                <select id="csvDelimiter" class="form-control">
+                    <option value=",">فاصلة (,)</option>
+                    <option value=";">فاصلة منقوطة (;)</option>
+                    <option value="\t">Tab</option>
+                </select>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="csvToJsonBtn">تحويل إلى JSON</button>
+                <button class="btn btn-success" id="copyJsonBtn">نسخ</button>
+            </div>
+            <div id="jsonResult" class="result-box" style="display:none;">
+                <pre id="jsonOutput" style="background:var(--white);padding:1rem;border-radius:8px;overflow:auto;direction:ltr;text-align:left;font-family:monospace;font-size:0.85rem;"></pre>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+
+        function parseCsv(text, delim) {
+            const lines = text.trim().split(/\r?\n/);
+            if (lines.length < 2) throw new Error('يجب أن يحتوي CSV على صف عناوين وصف بيانات واحد على الأقل');
+            const parseLine = line => {
+                const result = [];
+                let cur = '', inQuote = false;
+                for (let i = 0; i < line.length; i++) {
+                    const ch = line[i];
+                    if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+                    else if (ch === '"') inQuote = !inQuote;
+                    else if (ch === delim && !inQuote) { result.push(cur); cur = ''; }
+                    else cur += ch;
+                }
+                result.push(cur);
+                return result;
+            };
+            const headers = parseLine(lines[0]);
+            const rows = lines.slice(1).map(line => {
+                const values = parseLine(line);
+                const obj = {};
+                headers.forEach((h, i) => {
+                    const v = values[i] ?? '';
+                    obj[h] = v === '' ? null : (isNaN(v) ? v : Number(v));
+                });
+                return obj;
+            });
+            return rows;
+        }
+
+        $('csvToJsonBtn').onclick = () => showAdBeforeAction(() => {
+            try {
+                const delim = $('csvDelimiter').value === '\\t' ? '\t' : $('csvDelimiter').value;
+                const data = parseCsv($('csvJsonInput').value, delim);
+                $('jsonOutput').textContent = JSON.stringify(data, null, 2);
+                $('jsonResult').style.display = 'block';
+                addToHistory('CSV→JSON', `${data.length} صف`);
+                showToast('تم التحويل', 'success');
+            } catch (e) {
+                showToast('خطأ: ' + e.message, 'error');
+            }
+        });
+
+        $('copyJsonBtn').onclick = () => {
+            const t = $('jsonOutput').textContent;
+            if (!t) return showToast('حوّل أولاً', 'error');
+            navigator.clipboard.writeText(t);
+            showToast('تم النسخ', 'success');
+        };
+    }
+};
+
+// ========== 20) JSON إلى TypeScript ==========
+ToolModules['json-to-typescript'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>JSON</label>
+                <textarea id="tsJsonInput" class="form-control" rows="6" placeholder='{"name":"أحمد","age":30,"active":true}' style="direction:ltr;text-align:left;"></textarea>
+            </div>
+            <div class="form-group">
+                <label>اسم الـ Interface</label>
+                <input type="text" id="tsInterfaceName" class="form-control" value="MyData" style="direction:ltr;">
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="jsonToTsBtn">توليد TypeScript</button>
+                <button class="btn btn-success" id="copyTsBtn">نسخ</button>
+            </div>
+            <div id="tsResult" class="result-box" style="display:none;">
+                <pre id="tsOutput" style="background:var(--dark);color:#e2e8f0;padding:1rem;border-radius:8px;overflow:auto;direction:ltr;text-align:left;font-family:monospace;font-size:0.85rem;"></pre>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+
+        function generateInterfaces(obj, name) {
+            const interfaces = [];
+            const seen = new Set();
+
+            function buildInterface(data, ifaceName) {
+                if (seen.has(ifaceName)) return ifaceName;
+                seen.add(ifaceName);
+                const lines = [`export interface ${ifaceName} {`];
+                for (const [key, value] of Object.entries(data)) {
+                    const type = getType(value, ifaceName + key.charAt(0).toUpperCase() + key.slice(1));
+                    lines.push(`  ${key}: ${type};`);
+                }
+                lines.push('}');
+                interfaces.unshift(lines.join('\n'));
+                return ifaceName;
+            }
+
+            function getType(value, hint) {
+                if (value === null) return 'null';
+                if (Array.isArray(value)) {
+                    if (value.length === 0) return 'any[]';
+                    const itemTypes = new Set(value.map(v => getType(v, hint + 'Item')));
+                    if (itemTypes.size === 1) return Array.from(itemTypes)[0] + '[]';
+                    return '(' + Array.from(itemTypes).join(' | ') + ')[]';
+                }
+                const t = typeof value;
+                if (t === 'string') return 'string';
+                if (t === 'number') return 'number';
+                if (t === 'boolean') return 'boolean';
+                if (t === 'object') return buildInterface(value, hint);
+                return 'any';
+            }
+
+            buildInterface(obj, name);
+            return interfaces.join('\n\n');
+        }
+
+        $('jsonToTsBtn').onclick = () => showAdBeforeAction(() => {
+            try {
+                const data = JSON.parse($('tsJsonInput').value);
+                const name = $('tsInterfaceName').value.trim() || 'MyData';
+                if (Array.isArray(data)) {
+                    if (data.length === 0) throw new Error('المصفوفة فارغة');
+                    $('tsOutput').textContent = generateInterfaces(data[0], name);
+                } else {
+                    $('tsOutput').textContent = generateInterfaces(data, name);
+                }
+                $('tsResult').style.display = 'block';
+                addToHistory('JSON→TS', name);
+                showToast('تم التوليد', 'success');
+            } catch (e) {
+                showToast('خطأ: ' + e.message, 'error');
+            }
+        });
+
+        $('copyTsBtn').onclick = () => {
+            const t = $('tsOutput').textContent;
+            if (!t) return showToast('ولّد أولاً', 'error');
+            navigator.clipboard.writeText(t);
+            showToast('تم النسخ', 'success');
+        };
+    }
+};
+
+// ========== 21) JSON إلى YAML ==========
+ToolModules['json-to-yaml'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>الوضع</label>
+                <select id="yamlMode" class="form-control">
+                    <option value="json2yaml">JSON → YAML</option>
+                    <option value="yaml2json">YAML → JSON</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>المدخل</label>
+                <textarea id="yamlInput" class="form-control" rows="6" placeholder='{"name":"أحمد","age":30}' style="direction:ltr;text-align:left;"></textarea>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="convertYamlBtn">تحويل</button>
+                <button class="btn btn-success" id="copyYamlBtn">نسخ</button>
+            </div>
+            <div id="yamlResult" class="result-box" style="display:none;">
+                <pre id="yamlOutput" style="background:var(--white);padding:1rem;border-radius:8px;overflow:auto;direction:ltr;text-align:left;font-family:monospace;font-size:0.85rem;"></pre>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+
+        function jsonToYaml(obj, indent = 0) {
+            const pad = '  '.repeat(indent);
+            if (obj === null) return 'null';
+            if (typeof obj === 'string') {
+                return /[:#\n]/.test(obj) || obj === '' ? JSON.stringify(obj) : obj;
+            }
+            if (typeof obj === 'number' || typeof obj === 'boolean') return String(obj);
+            if (Array.isArray(obj)) {
+                if (obj.length === 0) return '[]';
+                return obj.map(item => {
+                    if (typeof item === 'object' && item !== null) {
+                        return '\n' + pad + '- ' + jsonToYaml(item, indent + 1).replace(/^/, '').trimStart();
+                    }
+                    return '\n' + pad + '- ' + jsonToYaml(item, indent + 1);
+                }).join('');
+            }
+            if (typeof obj === 'object') {
+                const keys = Object.keys(obj);
+                if (keys.length === 0) return '{}';
+                return keys.map(k => {
+                    const v = obj[k];
+                    if (typeof v === 'object' && v !== null && !Array.isArray(v)) {
+                        return '\n' + pad + k + ':' + jsonToYaml(v, indent + 1);
+                    }
+                    if (Array.isArray(v)) {
+                        return '\n' + pad + k + ':' + jsonToYaml(v, indent + 1);
+                    }
+                    return '\n' + pad + k + ': ' + jsonToYaml(v, indent + 1);
+                }).join('');
+            }
+            return String(obj);
+        }
+
+        function yamlToJson(yaml) {
+            const lines = yaml.split(/\r?\n/).filter(l => l.trim() && !l.trim().startsWith('#'));
+            const root = {};
+            const stack = [{ indent: -1, obj: root }];
+
+            for (const raw of lines) {
+                const indent = raw.match(/^ */)[0].length;
+                const line = raw.trim();
+                while (stack.length > 1 && stack[stack.length - 1].indent >= indent) stack.pop();
+                const parent = stack[stack.length - 1].obj;
+
+                if (line.startsWith('- ')) {
+                    const val = line.slice(2).trim();
+                    if (!Array.isArray(parent)) continue;
+                    parent.push(parseValue(val));
+                } else if (line.includes(':')) {
+                    const idx = line.indexOf(':');
+                    const key = line.slice(0, idx).trim();
+                    const val = line.slice(idx + 1).trim();
+                    if (val === '') {
+                        const newObj = {};
+                        parent[key] = newObj;
+                        stack.push({ indent, obj: newObj });
+                    } else {
+                        parent[key] = parseValue(val);
+                    }
+                }
+            }
+            return root;
+        }
+
+        function parseValue(v) {
+            if (v === 'true') return true;
+            if (v === 'false') return false;
+            if (v === 'null' || v === '') return null;
+            if (!isNaN(v) && v !== '') return Number(v);
+            if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
+                return v.slice(1, -1);
+            }
+            if (v.startsWith('[') && v.endsWith(']')) {
+                try { return JSON.parse(v); } catch { return v; }
+            }
+            return v;
+        }
+
+        $('convertYamlBtn').onclick = () => showAdBeforeAction(() => {
+            try {
+                const mode = $('yamlMode').value;
+                const input = $('yamlInput').value;
+                if (mode === 'json2yaml') {
+                    const data = JSON.parse(input);
+                    $('yamlOutput').textContent = jsonToYaml(data).trim();
+                } else {
+                    const data = yamlToJson(input);
+                    $('yamlOutput').textContent = JSON.stringify(data, null, 2);
+                }
+                $('yamlResult').style.display = 'block';
+                addToHistory('تحويل YAML', mode === 'json2yaml' ? 'JSON→YAML' : 'YAML→JSON');
+                showToast('تم التحويل', 'success');
+            } catch (e) {
+                showToast('خطأ: ' + e.message, 'error');
+            }
+        });
+
+        $('copyYamlBtn').onclick = () => {
+            const t = $('yamlOutput').textContent;
+            if (!t) return showToast('حوّل أولاً', 'error');
+            navigator.clipboard.writeText(t);
+            showToast('تم النسخ', 'success');
+        };
+    }
+};
+
+// ========== 22) محول Timestamp ==========
+ToolModules['timestamp-converter'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>Unix Timestamp (ثوانٍ)</label>
+                <input type="number" id="tsInput" class="form-control" placeholder="1700000000" style="direction:ltr;">
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="tsToDateBtn">Timestamp → تاريخ</button>
+                <button class="btn btn-info" id="dateToTsBtn">تاريخ → Timestamp</button>
+                <button class="btn btn-accent" id="tsNowBtn">الآن</button>
+            </div>
+            <div id="tsResult" class="result-box" style="display:none;">
+                <div id="tsOutput"></div>
+            </div>
+            <div class="form-group" style="margin-top:1rem;">
+                <label>تاريخ (YYYY-MM-DD HH:MM:SS)</label>
+                <input type="text" id="tsDateInput" class="form-control" placeholder="2024-01-15 12:30:00" style="direction:ltr;">
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+
+        function formatDate(d) {
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        }
+
+        $('tsToDateBtn').onclick = () => {
+            const ts = parseInt($('tsInput').value);
+            if (isNaN(ts)) return showToast('أدخل Timestamp صحيح', 'error');
+            const d = new Date(ts * 1000);
+            $('tsOutput').innerHTML = `
+                <p><strong>التاريخ المحلي:</strong> ${formatDate(d)}</p>
+                <p><strong>UTC:</strong> ${d.toUTCString()}</p>
+                <p><strong>ISO 8601:</strong> ${d.toISOString()}</p>
+                <p><strong>Unix (ثوانٍ):</strong> ${ts}</p>
+                <p><strong>Unix (مللي ثانية):</strong> ${ts * 1000}</p>
+            `;
+            $('tsResult').style.display = 'block';
+            addToHistory('Timestamp', ts);
+            showToast('تم التحويل', 'success');
+        };
+
+        $('dateToTsBtn').onclick = () => {
+            const str = $('tsDateInput').value.trim();
+            if (!str) return showToast('أدخل تاريخاً', 'error');
+            const d = new Date(str.replace(' ', 'T'));
+            if (isNaN(d.getTime())) return showToast('تاريخ غير صالح', 'error');
+            const ts = Math.floor(d.getTime() / 1000);
+            $('tsOutput').innerHTML = `
+                <p><strong>Unix Timestamp:</strong> ${ts}</p>
+                <p><strong>مللي ثانية:</strong> ${d.getTime()}</p>
+                <p><strong>ISO 8601:</strong> ${d.toISOString()}</p>
+            `;
+            $('tsResult').style.display = 'block';
+            addToHistory('تاريخ→Timestamp', ts);
+            showToast('تم التحويل', 'success');
+        };
+
+        $('tsNowBtn').onclick = () => {
+            const now = Math.floor(Date.now() / 1000);
+            $('tsInput').value = now;
+            $('tsDateInput').value = formatDate(new Date());
+            showToast('تم ملء الوقت الحالي', 'success');
+        };
+    }
+};
+
+// ========== 23) فك تشفير JWT ==========
+ToolModules['jwt-decoder'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>JWT Token</label>
+                <textarea id="jwtInput" class="form-control" rows="4" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." style="direction:ltr;text-align:left;"></textarea>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="decodeJwtBtn">فك التشفير</button>
+                <button class="btn btn-success" id="copyJwtBtn">نسخ</button>
+            </div>
+            <div id="jwtResult" class="result-box" style="display:none;">
+                <div id="jwtOutput"></div>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+
+        function decodeBase64Url(str) {
+            str = str.replace(/-/g, '+').replace(/_/g, '/');
+            while (str.length % 4) str += '=';
+            return decodeURIComponent(escape(atob(str)));
+        }
+
+        $('decodeJwtBtn').onclick = () => {
+            const token = $('jwtInput').value.trim();
+            if (!token) return showToast('أدخل Token', 'error');
+            const parts = token.split('.');
+            if (parts.length !== 3) return showToast('JWT غير صالح (يجب أن يحتوي على 3 أجزاء)', 'error');
+
+            try {
+                const header = JSON.parse(decodeBase64Url(parts[0]));
+                const payload = JSON.parse(decodeBase64Url(parts[1]));
+                $('jwtOutput').innerHTML = `
+                    <p><strong>Header:</strong></p>
+                    <pre style="background:var(--white);padding:0.7rem;border-radius:8px;direction:ltr;text-align:left;font-size:0.85rem;overflow:auto;">${escapeHTML(JSON.stringify(header, null, 2))}</pre>
+                    <p style="margin-top:0.7rem;"><strong>Payload:</strong></p>
+                    <pre style="background:var(--white);padding:0.7rem;border-radius:8px;direction:ltr;text-align:left;font-size:0.85rem;overflow:auto;">${escapeHTML(JSON.stringify(payload, null, 2))}</pre>
+                    <p style="margin-top:0.7rem;"><strong>Signature:</strong> <code style="font-size:0.8rem;word-break:break-all;">${parts[2]}</code></p>
+                    ${payload.exp ? `<p style="margin-top:0.5rem;"><strong>تاريخ انتهاء الصلاحية:</strong> ${new Date(payload.exp * 1000).toLocaleString('ar-EG')}</p>` : ''}
+                `;
+                $('jwtResult').style.display = 'block';
+                addToHistory('JWT Decode', payload.sub || header.alg || '');
+                showToast('تم فك التشفير', 'success');
+            } catch (e) {
+                showToast('فشل الفك: ' + e.message, 'error');
+            }
+        };
+
+        $('copyJwtBtn').onclick = () => {
+            navigator.clipboard.writeText($('jwtOutput').innerText);
+            showToast('تم النسخ', 'success');
+        };
+    }
+};
+
+// ========== 24) مولّد UTM ==========
+ToolModules['utm-builder'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>الرابط الأساسي</label>
+                <input type="url" id="utmUrl" class="form-control" placeholder="https://example.com" style="direction:ltr;">
+            </div>
+            <div class="form-group">
+                <label>المصدر (utm_source)</label>
+                <input type="text" id="utmSource" class="form-control" placeholder="google / facebook / newsletter">
+            </div>
+            <div class="form-group">
+                <label>الوسيط (utm_medium)</label>
+                <input type="text" id="utmMedium" class="form-control" placeholder="cpc / email / social">
+            </div>
+            <div class="form-group">
+                <label>الحملة (utm_campaign)</label>
+                <input type="text" id="utmCampaign" class="form-control" placeholder="summer_sale">
+            </div>
+            <div class="form-group">
+                <label>المحتوى (utm_content) — اختياري</label>
+                <input type="text" id="utmContent" class="form-control" placeholder="banner_1">
+            </div>
+            <div class="form-group">
+                <label>الكلمة المفتاحية (utm_term) — اختياري</label>
+                <input type="text" id="utmTerm" class="form-control" placeholder="tools">
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="buildUtmBtn">إنشاء الرابط</button>
+                <button class="btn btn-success" id="copyUtmBtn">نسخ</button>
+            </div>
+            <div id="utmResult" class="result-box" style="display:none;">
+                <div id="utmOutput" style="direction:ltr;text-align:left;word-break:break-all;font-family:monospace;font-size:0.85rem;"></div>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+        let lastUrl = '';
+
+        $('buildUtmBtn').onclick = () => showAdBeforeAction(() => {
+            const base = $('utmUrl').value.trim();
+            if (!base) return showToast('أدخل الرابط الأساسي', 'error');
+            const params = new URLSearchParams();
+            if ($('utmSource').value.trim()) params.set('utm_source', $('utmSource').value.trim());
+            if ($('utmMedium').value.trim()) params.set('utm_medium', $('utmMedium').value.trim());
+            if ($('utmCampaign').value.trim()) params.set('utm_campaign', $('utmCampaign').value.trim());
+            if ($('utmContent').value.trim()) params.set('utm_content', $('utmContent').value.trim());
+            if ($('utmTerm').value.trim()) params.set('utm_term', $('utmTerm').value.trim());
+
+            const sep = base.includes('?') ? '&' : '?';
+            const finalUrl = base + (params.toString() ? sep + params.toString() : '');
+            lastUrl = finalUrl;
+            $('utmOutput').textContent = finalUrl;
+            $('utmResult').style.display = 'block';
+            addToHistory('UTM', $('utmCampaign').value.trim() || 'رابط');
+            showToast('تم إنشاء الرابط', 'success');
+        });
+
+        $('copyUtmBtn').onclick = () => {
+            if (!lastUrl) return showToast('أنشئ الرابط أولاً', 'error');
+            navigator.clipboard.writeText(lastUrl);
+            showToast('تم النسخ', 'success');
+        };
+    }
+};
+
+// ========== 25) محول حالة النص ==========
+ToolModules['text-case-converter'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>النص</label>
+                <textarea id="caseInput" class="form-control" rows="4" placeholder="أدخل النص هنا..."></textarea>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" data-case="upper">UPPER CASE</button>
+                <button class="btn btn-primary" data-case="lower">lower case</button>
+                <button class="btn btn-primary" data-case="title">Title Case</button>
+                <button class="btn btn-primary" data-case="sentence">Sentence case</button>
+                <button class="btn btn-primary" data-case="camel">camelCase</button>
+                <button class="btn btn-primary" data-case="snake">snake_case</button>
+                <button class="btn btn-primary" data-case="kebab">kebab-case</button>
+            </div>
+            <div id="caseResult" class="result-box" style="display:none;">
+                <textarea id="caseOutput" class="form-control" rows="4" readonly></textarea>
+                <button class="btn btn-success" id="copyCaseBtn" style="margin-top:0.5rem;">نسخ</button>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+
+        function convert(text, mode) {
+            switch (mode) {
+                case 'upper': return text.toUpperCase();
+                case 'lower': return text.toLowerCase();
+                case 'title': return text.replace(/\b\w/g, c => c.toUpperCase());
+                case 'sentence': return text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
+                case 'camel': return text.replace(/[-_\s]+(.)?/g, (_, c) => c ? c.toUpperCase() : '').replace(/^./, c => c.toLowerCase());
+                case 'snake': return text.replace(/\s+/g, '_').replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
+                case 'kebab': return text.replace(/\s+/g, '-').replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
+                default: return text;
+            }
+        }
+
+        document.querySelectorAll('[data-case]').forEach(btn => {
+            btn.onclick = () => {
+                const text = $('caseInput').value;
+                if (!text) return showToast('أدخل نصاً', 'error');
+                $('caseOutput').value = convert(text, btn.dataset.case);
+                $('caseResult').style.display = 'block';
+                showToast('تم التحويل', 'success');
+            };
+        });
+
+        $('copyCaseBtn').onclick = () => {
+            navigator.clipboard.writeText($('caseOutput').value);
+            showToast('تم النسخ', 'success');
+        };
+    }
+};

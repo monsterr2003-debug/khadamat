@@ -1,7 +1,9 @@
 // ============================================================
 // خدمات | tools-other.js
-// 6 أدوات: QR Generator, QR Reader, Barcode,
+// 12 أداة: QR Generator, QR Reader, Barcode,
 //          Profile Downloader, YouTube Thumbnail, Instagram
+//          + QR WiFi, QR vCard, QR Custom, QR Location,
+//          QR Validator, QR Event
 // ============================================================
 
 window.ToolModules = window.ToolModules || {};
@@ -516,6 +518,608 @@ ToolModules['instagram-downloader'] = {
             $('instagramResult').style.display = 'block';
             addToHistory('انستقرام', 'معاينة');
             showToast('تم استخراج رابط المعاينة', 'info');
+        };
+    }
+};
+
+// ========== 7) QR للواي فاي (أداة مستقلة) ==========
+ToolModules['qr-wifi'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>اسم الشبكة (SSID)</label>
+                <input type="text" id="wifiSsidQr" class="form-control" placeholder="اسم شبكة الواي فاي">
+            </div>
+            <div class="form-group">
+                <label>كلمة المرور</label>
+                <input type="text" id="wifiPasswordQr" class="form-control" placeholder="كلمة المرور">
+            </div>
+            <div class="form-group">
+                <label>نوع الأمان</label>
+                <select id="wifiEncryptionQr" class="form-control">
+                    <option value="WPA">WPA/WPA2</option>
+                    <option value="WEP">WEP</option>
+                    <option value="nopass">بدون كلمة مرور</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>الحجم: <span id="wifiQrSizeValue">300</span></label>
+                <input type="range" id="wifiQrSize" min="150" max="500" value="300">
+            </div>
+            <div class="preview-area" id="wifiQrPreviewArea">
+                <canvas id="wifiQrCanvas" style="max-width:100%;display:none;"></canvas>
+                <div id="wifiQrEmptyMsg" style="color:var(--text-light);">سيظهر الكود هنا</div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="generateWifiQrBtn">إنشاء QR</button>
+                <button class="btn btn-success" id="downloadWifiQrBtn" style="display:none;">تحميل</button>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+        let lastCanvas = null;
+
+        $('wifiQrSize').oninput = () => $('wifiQrSizeValue').textContent = $('wifiQrSize').value;
+
+        $('generateWifiQrBtn').onclick = () => showAdBeforeAction(() => {
+            const ssid = $('wifiSsidQr').value.trim();
+            if (!ssid) { showToast('أدخل اسم الشبكة', 'error'); return; }
+
+            const pw = $('wifiPasswordQr').value;
+            const enc = $('wifiEncryptionQr').value;
+            const content = enc === 'nopass'
+                ? `WIFI:T:nopass;S:${ssid};;`
+                : `WIFI:T:${enc};S:${ssid};P:${pw};;`;
+
+            const size = parseInt($('wifiQrSize').value);
+            const canvas = $('wifiQrCanvas');
+            canvas.width = size;
+            canvas.height = size;
+
+            new QRious({
+                element: canvas,
+                value: content,
+                size,
+                background: '#ffffff',
+                foreground: '#000000',
+                level: 'M'
+            });
+
+            canvas.style.display = 'block';
+            $('wifiQrEmptyMsg').style.display = 'none';
+            $('downloadWifiQrBtn').style.display = 'inline-flex';
+            lastCanvas = canvas;
+
+            addToHistory('QR WiFi', ssid);
+            showToast('تم إنشاء QR للواي فاي', 'success');
+        });
+
+        $('downloadWifiQrBtn').onclick = () => {
+            if (!lastCanvas) return;
+            lastCanvas.toBlob(blob => {
+                downloadBlob(blob, `wifi_qr_${Date.now()}.png`);
+                showToast('تم التحميل', 'success');
+            });
+        };
+    }
+};
+
+// ========== 8) QR لبطاقة اتصال vCard (أداة مستقلة) ==========
+ToolModules['qr-vcard'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>الاسم الكامل</label>
+                <input type="text" id="vcardFullName" class="form-control" placeholder="مثال: محمد أحمد">
+            </div>
+            <div class="form-group">
+                <label>رقم الهاتف</label>
+                <input type="tel" id="vcardTel" class="form-control" placeholder="+201234567890">
+            </div>
+            <div class="form-group">
+                <label>البريد الإلكتروني</label>
+                <input type="email" id="vcardMail" class="form-control" placeholder="name@example.com">
+            </div>
+            <div class="form-group">
+                <label>المسمى الوظيفي (اختياري)</label>
+                <input type="text" id="vcardTitle" class="form-control" placeholder="مطور ويب">
+            </div>
+            <div class="form-group">
+                <label>الشركة (اختياري)</label>
+                <input type="text" id="vcardOrg" class="form-control" placeholder="اسم الشركة">
+            </div>
+            <div class="form-group">
+                <label>الموقع الإلكتروني (اختياري)</label>
+                <input type="url" id="vcardUrl" class="form-control" placeholder="https://example.com" style="direction:ltr;">
+            </div>
+            <div class="form-group">
+                <label>الحجم: <span id="vcardQrSizeValue">300</span></label>
+                <input type="range" id="vcardQrSize" min="150" max="500" value="300">
+            </div>
+            <div class="preview-area" id="vcardQrPreviewArea">
+                <canvas id="vcardQrCanvas" style="max-width:100%;display:none;"></canvas>
+                <div id="vcardQrEmptyMsg" style="color:var(--text-light);">سيظهر الكود هنا</div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="generateVcardQrBtn">إنشاء QR</button>
+                <button class="btn btn-success" id="downloadVcardQrBtn" style="display:none;">تحميل</button>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+        let lastCanvas = null;
+
+        $('vcardQrSize').oninput = () => $('vcardQrSizeValue').textContent = $('vcardQrSize').value;
+
+        $('generateVcardQrBtn').onclick = () => showAdBeforeAction(() => {
+            const name = $('vcardFullName').value.trim();
+            if (!name) { showToast('أدخل الاسم على الأقل', 'error'); return; }
+
+            const lines = [
+                'BEGIN:VCARD',
+                'VERSION:3.0',
+                `FN:${name}`
+            ];
+            const tel = $('vcardTel').value.trim();
+            const mail = $('vcardMail').value.trim();
+            const title = $('vcardTitle').value.trim();
+            const org = $('vcardOrg').value.trim();
+            const url = $('vcardUrl').value.trim();
+
+            if (tel) lines.push(`TEL;TYPE=CELL:${tel}`);
+            if (mail) lines.push(`EMAIL:${mail}`);
+            if (title) lines.push(`TITLE:${title}`);
+            if (org) lines.push(`ORG:${org}`);
+            if (url) lines.push(`URL:${url}`);
+            lines.push('END:VCARD');
+
+            const content = lines.join('\n');
+            const size = parseInt($('vcardQrSize').value);
+            const canvas = $('vcardQrCanvas');
+            canvas.width = size;
+            canvas.height = size;
+
+            new QRious({
+                element: canvas,
+                value: content,
+                size,
+                background: '#ffffff',
+                foreground: '#000000',
+                level: 'M'
+            });
+
+            canvas.style.display = 'block';
+            $('vcardQrEmptyMsg').style.display = 'none';
+            $('downloadVcardQrBtn').style.display = 'inline-flex';
+            lastCanvas = canvas;
+
+            addToHistory('QR vCard', name);
+            showToast('تم إنشاء QR لبطاقة الاتصال', 'success');
+        });
+
+        $('downloadVcardQrBtn').onclick = () => {
+            if (!lastCanvas) return;
+            lastCanvas.toBlob(blob => {
+                downloadBlob(blob, `vcard_qr_${Date.now()}.png`);
+                showToast('تم التحميل', 'success');
+            });
+        };
+    }
+};
+
+// ========== 9) QR مع شعار وألوان مخصصة ==========
+ToolModules['qr-custom'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>المحتوى (نص أو رابط)</label>
+                <textarea id="customQrContent" class="form-control" placeholder="https://example.com"></textarea>
+            </div>
+            <div class="form-group">
+                <label>لون المقدمة</label>
+                <input type="color" id="customQrFg" value="#000000" style="width:100%;height:45px;border-radius:12px;border:1px solid var(--glass-border);background:var(--glass-bg);">
+            </div>
+            <div class="form-group">
+                <label>لون الخلفية</label>
+                <input type="color" id="customQrBg" value="#ffffff" style="width:100%;height:45px;border-radius:12px;border:1px solid var(--glass-border);background:var(--glass-bg);">
+            </div>
+            <div class="form-group">
+                <label>مستوى تصحيح الأخطاء</label>
+                <select id="customQrLevel" class="form-control">
+                    <option value="L">L (7%)</option>
+                    <option value="M" selected>M (15%)</option>
+                    <option value="Q">Q (25%)</option>
+                    <option value="H">H (30% - أفضل مع الشعار)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>إضافة شعار (اختياري)</label>
+                <input type="file" id="customQrLogo" accept="image/*">
+            </div>
+            <div class="form-group">
+                <label>حجم الشعار: <span id="customQrLogoSizeValue">22</span>%</label>
+                <input type="range" id="customQrLogoSize" min="10" max="30" value="22">
+            </div>
+            <div class="form-group">
+                <label>الحجم: <span id="customQrSizeValue">350</span></label>
+                <input type="range" id="customQrSize" min="150" max="600" value="350">
+            </div>
+            <div class="preview-area" id="customQrPreviewArea">
+                <canvas id="customQrCanvas" style="max-width:100%;display:none;"></canvas>
+                <div id="customQrEmptyMsg" style="color:var(--text-light);">سيظهر الكود هنا</div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="generateCustomQrBtn">إنشاء QR</button>
+                <button class="btn btn-success" id="downloadCustomQrBtn" style="display:none;">تحميل PNG</button>
+                <button class="btn btn-info" id="downloadCustomQrSvgBtn" style="display:none;">تحميل SVG</button>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+        let logoImg = null;
+        let lastCanvas = null;
+        let lastContent = '';
+
+        $('customQrSize').oninput = () => $('customQrSizeValue').textContent = $('customQrSize').value;
+        $('customQrLogoSize').oninput = () => $('customQrLogoSizeValue').textContent = $('customQrLogoSize').value;
+
+        $('customQrLogo').onchange = e => {
+            const file = e.target.files[0];
+            if (!file) { logoImg = null; return; }
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => { logoImg = img; };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        $('generateCustomQrBtn').onclick = () => showAdBeforeAction(() => {
+            const content = $('customQrContent').value.trim();
+            if (!content) { showToast('أدخل المحتوى', 'error'); return; }
+
+            const size = parseInt($('customQrSize').value);
+            const fg = $('customQrFg').value;
+            const bg = $('customQrBg').value;
+            const level = $('customQrLevel').value;
+
+            const canvas = $('customQrCanvas');
+            canvas.width = size;
+            canvas.height = size;
+
+            new QRious({
+                element: canvas,
+                value: content,
+                size,
+                background: bg,
+                foreground: fg,
+                level
+            });
+
+            if (logoImg) {
+                const ctx = canvas.getContext('2d');
+                const logoPercent = parseInt($('customQrLogoSize').value) / 100;
+                const logoSize = size * logoPercent;
+                const x = (size - logoSize) / 2;
+                const y = (size - logoSize) / 2;
+                const pad = Math.max(4, size * 0.015);
+                ctx.fillStyle = bg;
+                ctx.fillRect(x - pad, y - pad, logoSize + pad * 2, logoSize + pad * 2);
+                ctx.drawImage(logoImg, x, y, logoSize, logoSize);
+            }
+
+            canvas.style.display = 'block';
+            $('customQrEmptyMsg').style.display = 'none';
+            $('downloadCustomQrBtn').style.display = 'inline-flex';
+            $('downloadCustomQrSvgBtn').style.display = 'inline-flex';
+            lastCanvas = canvas;
+            lastContent = content;
+
+            addToHistory('QR مخصص', content.slice(0, 30));
+            showToast('تم إنشاء QR مخصص', 'success');
+        });
+
+        $('downloadCustomQrBtn').onclick = () => {
+            if (!lastCanvas) return;
+            lastCanvas.toBlob(blob => {
+                downloadBlob(blob, `qr_custom_${Date.now()}.png`);
+                showToast('تم التحميل', 'success');
+            });
+        };
+
+        $('downloadCustomQrSvgBtn').onclick = () => {
+            if (!lastCanvas) return;
+            const png = lastCanvas.toDataURL('image/png');
+            const size = lastCanvas.width;
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">
+<image href="${png}" width="${size}" height="${size}"/>
+</svg>`;
+            const blob = new Blob([svg], { type: 'image/svg+xml' });
+            downloadBlob(blob, `qr_custom_${Date.now()}.svg`);
+            showToast('تم تحميل SVG', 'success');
+        };
+    }
+};
+
+// ========== 10) QR لعنوان جغرافي ==========
+ToolModules['qr-location'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>خط العرض (Latitude)</label>
+                <input type="number" step="any" id="locLat" class="form-control" placeholder="30.0444" style="direction:ltr;">
+            </div>
+            <div class="form-group">
+                <label>خط الطول (Longitude)</label>
+                <input type="number" step="any" id="locLng" class="form-control" placeholder="31.2357" style="direction:ltr;">
+            </div>
+            <div class="form-group">
+                <label>الحجم: <span id="locQrSizeValue">300</span></label>
+                <input type="range" id="locQrSize" min="150" max="500" value="300">
+            </div>
+            <div class="preview-area" id="locQrPreviewArea">
+                <canvas id="locQrCanvas" style="max-width:100%;display:none;"></canvas>
+                <div id="locQrEmptyMsg" style="color:var(--text-light);">سيظهر الكود هنا</div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="generateLocQrBtn">إنشاء QR</button>
+                <button class="btn btn-info" id="useMyLocationBtn"><i class="fas fa-location-arrow"></i> استخدم موقعي</button>
+                <button class="btn btn-success" id="downloadLocQrBtn" style="display:none;">تحميل</button>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+        let lastCanvas = null;
+
+        $('locQrSize').oninput = () => $('locQrSizeValue').textContent = $('locQrSize').value;
+
+        $('useMyLocationBtn').onclick = () => {
+            if (!navigator.geolocation) {
+                showToast('المتصفح لا يدعم تحديد الموقع', 'error');
+                return;
+            }
+            showToast('جارٍ تحديد موقعك...', 'info');
+            navigator.geolocation.getCurrentPosition(
+                pos => {
+                    $('locLat').value = pos.coords.latitude.toFixed(6);
+                    $('locLng').value = pos.coords.longitude.toFixed(6);
+                    showToast('تم تحديد موقعك', 'success');
+                },
+                err => showToast('فشل تحديد الموقع: ' + err.message, 'error')
+            );
+        };
+
+        $('generateLocQrBtn').onclick = () => showAdBeforeAction(() => {
+            const lat = parseFloat($('locLat').value);
+            const lng = parseFloat($('locLng').value);
+            if (isNaN(lat) || isNaN(lng)) {
+                showToast('أدخل إحداثيات صحيحة', 'error');
+                return;
+            }
+            const content = `geo:${lat},${lng}`;
+            const size = parseInt($('locQrSize').value);
+            const canvas = $('locQrCanvas');
+            canvas.width = size;
+            canvas.height = size;
+
+            new QRious({
+                element: canvas,
+                value: content,
+                size,
+                background: '#ffffff',
+                foreground: '#000000',
+                level: 'M'
+            });
+
+            canvas.style.display = 'block';
+            $('locQrEmptyMsg').style.display = 'none';
+            $('downloadLocQrBtn').style.display = 'inline-flex';
+            lastCanvas = canvas;
+
+            addToHistory('QR موقع', `${lat},${lng}`);
+            showToast('تم إنشاء QR للموقع', 'success');
+        });
+
+        $('downloadLocQrBtn').onclick = () => {
+            if (!lastCanvas) return;
+            lastCanvas.toBlob(blob => {
+                downloadBlob(blob, `location_qr_${Date.now()}.png`);
+                showToast('تم التحميل', 'success');
+            });
+        };
+    }
+};
+
+// ========== 11) فحص قابلية مسح QR ==========
+ToolModules['qr-validator'] = {
+    html() {
+        return `
+            <div class="upload-area" id="qrValidatorUploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <h3>ارفع صورة QR للتحقق منها</h3>
+                <button class="browse-btn" id="qrValidatorBrowseBtn">اختر صورة</button>
+                <input type="file" id="qrValidatorFileInput" accept="image/*" hidden>
+            </div>
+            <div id="qrValidatorResult" class="result-box" style="display:none;">
+                <div id="qrValidatorStatus" style="margin-bottom:0.8rem;font-weight:800;"></div>
+                <p><strong>المحتوى المقروء:</strong></p>
+                <textarea id="qrValidatorContent" class="form-control" rows="3" readonly></textarea>
+                <div id="qrValidatorDetails" style="margin-top:0.8rem;font-size:0.85rem;color:var(--text-light);"></div>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+
+        function analyze(file) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0);
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+                    // إحصائيات التباين
+                    let minLum = 255, maxLum = 0, totalLum = 0;
+                    const data = imageData.data;
+                    for (let i = 0; i < data.length; i += 4) {
+                        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                        if (lum < minLum) minLum = lum;
+                        if (lum > maxLum) maxLum = lum;
+                        totalLum += lum;
+                    }
+                    const avgLum = totalLum / (data.length / 4);
+                    const contrast = maxLum - minLum;
+
+                    const code = jsQR(data, imageData.width, imageData.height);
+                    $('qrValidatorResult').style.display = 'block';
+
+                    if (code && code.data) {
+                        $('qrValidatorStatus').innerHTML = '<span style="color:var(--green);"><i class="fas fa-check-circle"></i> QR قابل للمسح</span>';
+                        $('qrValidatorContent').value = code.data;
+                        addToHistory('فحص QR', 'قابل للمسح');
+                        showToast('QR قابل للمسح', 'success');
+                    } else {
+                        $('qrValidatorStatus').innerHTML = '<span style="color:var(--red);"><i class="fas fa-times-circle"></i> غير قابل للمسح</span>';
+                        $('qrValidatorContent').value = '';
+                        showToast('QR غير قابل للمسح', 'error');
+                    }
+
+                    const suggestions = [];
+                    if (contrast < 100) suggestions.push('التباين منخفض جداً — قد يساعد زيادة الفرق بين اللون الفاتح والغامق.');
+                    if (avgLum < 80) suggestions.push('الصورة داكنة جداً — قد يساعد رفع السطوع.');
+                    if (avgLum > 200) suggestions.push('الصورة فاتحة جداً — قد يساعد زيادة التشبع.');
+                    if (img.width < 150 || img.height < 150) suggestions.push('أبعاد الصورة صغيرة — استخدم صورة أعلى دقة.');
+
+                    $('qrValidatorDetails').innerHTML = `
+                        <p>الأبعاد: ${img.width} × ${img.height} بكسل</p>
+                        <p>التباين: ${Math.round(contrast)} / 255</p>
+                        <p>متوسط الإضاءة: ${Math.round(avgLum)} / 255</p>
+                        ${suggestions.length ? `<p style="margin-top:0.5rem;"><strong>اقتراحات:</strong></p><ul style="padding-right:1.2rem;list-style:disc;">${suggestions.map(s => `<li>${s}</li>`).join('')}</ul>` : ''}
+                    `;
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        $('qrValidatorBrowseBtn').onclick = e => { e.stopPropagation(); $('qrValidatorFileInput').click(); };
+        $('qrValidatorUploadArea').onclick = () => $('qrValidatorFileInput').click();
+        $('qrValidatorFileInput').onchange = e => {
+            const file = e.target.files[0];
+            if (file) analyze(file);
+        };
+    }
+};
+
+// ========== 12) QR لحدث تقويم ==========
+ToolModules['qr-event'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>عنوان الحدث</label>
+                <input type="text" id="eventTitle" class="form-control" placeholder="اجتماع فريق العمل">
+            </div>
+            <div class="form-group">
+                <label>الموقع (اختياري)</label>
+                <input type="text" id="eventLocation" class="form-control" placeholder="قاعة الاجتماعات">
+            </div>
+            <div class="form-group">
+                <label>تاريخ ووقت البداية</label>
+                <input type="datetime-local" id="eventStart" class="form-control">
+            </div>
+            <div class="form-group">
+                <label>تاريخ ووقت النهاية</label>
+                <input type="datetime-local" id="eventEnd" class="form-control">
+            </div>
+            <div class="form-group">
+                <label>الوصف (اختياري)</label>
+                <textarea id="eventDesc" class="form-control" rows="2"></textarea>
+            </div>
+            <div class="form-group">
+                <label>الحجم: <span id="eventQrSizeValue">300</span></label>
+                <input type="range" id="eventQrSize" min="150" max="500" value="300">
+            </div>
+            <div class="preview-area" id="eventQrPreviewArea">
+                <canvas id="eventQrCanvas" style="max-width:100%;display:none;"></canvas>
+                <div id="eventQrEmptyMsg" style="color:var(--text-light);">سيظهر الكود هنا</div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="generateEventQrBtn">إنشاء QR</button>
+                <button class="btn btn-success" id="downloadEventQrBtn" style="display:none;">تحميل</button>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+        let lastCanvas = null;
+
+        $('eventQrSize').oninput = () => $('eventQrSizeValue').textContent = $('eventQrSize').value;
+
+        function toIcsDate(val) {
+            // datetime-local -> YYYYMMDDTHHMMSS
+            if (!val) return '';
+            return val.replace(/[-:]/g, '').replace('T', 'T') + '00';
+        }
+
+        $('generateEventQrBtn').onclick = () => showAdBeforeAction(() => {
+            const title = $('eventTitle').value.trim();
+            const start = $('eventStart').value;
+            const end = $('eventEnd').value;
+            if (!title) { showToast('أدخل عنوان الحدث', 'error'); return; }
+            if (!start || !end) { showToast('أدخل تاريخ ووقت البداية والنهاية', 'error'); return; }
+
+            const lines = [
+                'BEGIN:VEVENT',
+                `SUMMARY:${title}`,
+                `DTSTART:${toIcsDate(start)}`,
+                `DTEND:${toIcsDate(end)}`
+            ];
+            const loc = $('eventLocation').value.trim();
+            const desc = $('eventDesc').value.trim();
+            if (loc) lines.push(`LOCATION:${loc}`);
+            if (desc) lines.push(`DESCRIPTION:${desc}`);
+            lines.push('END:VEVENT');
+
+            const content = lines.join('\n');
+            const size = parseInt($('eventQrSize').value);
+            const canvas = $('eventQrCanvas');
+            canvas.width = size;
+            canvas.height = size;
+
+            new QRious({
+                element: canvas,
+                value: content,
+                size,
+                background: '#ffffff',
+                foreground: '#000000',
+                level: 'M'
+            });
+
+            canvas.style.display = 'block';
+            $('eventQrEmptyMsg').style.display = 'none';
+            $('downloadEventQrBtn').style.display = 'inline-flex';
+            lastCanvas = canvas;
+
+            addToHistory('QR حدث', title);
+            showToast('تم إنشاء QR للحدث', 'success');
+        });
+
+        $('downloadEventQrBtn').onclick = () => {
+            if (!lastCanvas) return;
+            lastCanvas.toBlob(blob => {
+                downloadBlob(blob, `event_qr_${Date.now()}.png`);
+                showToast('تم التحميل', 'success');
+            });
         };
     }
 };

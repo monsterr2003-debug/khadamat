@@ -1,0 +1,19 @@
+/* Khadamat tool directory and landing pages — shared responsive visual system */
+:root{color-scheme:light;--kh-primary:#2563eb;--kh-ink:#172033;--kh-muted:#64748b;--kh-line:#e2e8f0;--kh-surface:#fff;--kh-bg:#f3f6fb}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:"Tajawal",Tahoma,Arial,sans-serif!important;max-width:none!important;margin:0!important;padding:28px 18px 40px!important;line-height:1.85!important;color:var(--kh-ink)!important;background:radial-gradient(ellipse at top right,#e7efff 0,transparent 42%),var(--kh-bg)!important}
+body>main{width:min(900px,100%);margin:26px auto!important;padding:clamp(22px,5vw,48px)!important;background:rgba(255,255,255,.96)!important;border:1px solid var(--kh-line)!important;border-radius:24px!important;box-shadow:0 18px 55px rgba(15,23,42,.08)!important}
+body>main:before{content:"KHADAMAT  •  أدوات وخدمات مجانية";display:inline-flex;align-items:center;padding:7px 13px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:800;letter-spacing:.3px;margin-bottom:14px}
+.crumb{display:flex;flex-wrap:wrap;gap:7px;color:var(--kh-muted)!important;font-size:13px!important;margin:0 0 12px!important}
+h1{font-size:clamp(1.65rem,4vw,2.45rem)!important;line-height:1.4!important;letter-spacing:-.5px;color:#111c32;margin:8px 0 12px!important}
+h2{font-size:1.2rem!important;margin:28px 0 10px!important;padding-bottom:8px;border-bottom:1px solid var(--kh-line);color:#1e293b}
+p,.desc{color:#475569!important}
+.desc{font-size:1.08rem!important}
+a{color:var(--kh-primary)!important;font-weight:650}
+a:hover{text-decoration:underline}
+a.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#2563eb,#4f46e5)!important;color:#fff!important;padding:13px 23px!important;border-radius:13px!important;font-weight:800!important;box-shadow:0 9px 22px rgba(37,99,235,.2);transition:transform .2s,box-shadow .2s}
+a.cta:hover{transform:translateY(-2px);text-decoration:none;box-shadow:0 13px 28px rgba(37,99,235,.26)}
+li{margin:8px 0!important;padding:5px 0}
+body>footer{width:min(900px,100%);margin:0 auto!important;padding:8px 4px 22px!important;color:var(--kh-muted)!important;text-align:center}
+@media(max-width:600px){body{padding:14px 10px 28px!important}body>main{margin:14px auto!important;border-radius:18px!important;padding:22px 17px!important}a.cta{width:100%}}

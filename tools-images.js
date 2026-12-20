@@ -1072,3 +1072,663 @@ ToolModules['rotate-image'] = {
         });
     }
 };
+// ========== 12) تغيير حجم دفعة صور ==========
+ToolModules['image-resize-batch'] = {
+    html() {
+        return `
+            <div class="upload-area" id="batchResizeUploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <h3>اختر عدة صور لتغيير حجمها</h3>
+                <p>يمكنك اختيار حتى 10 صور</p>
+                <button class="browse-btn" id="batchResizeBrowseBtn">اختر صوراً</button>
+                <input type="file" id="batchResizeFileInput" accept="image/*" multiple hidden>
+            </div>
+            <div class="form-group">
+                <label>العرض (بكسل)</label>
+                <input type="number" id="batchResizeWidth" class="form-control" value="800">
+            </div>
+            <div class="form-group">
+                <label>الارتفاع (بكسل)</label>
+                <input type="number" id="batchResizeHeight" class="form-control" value="600">
+            </div>
+            <div class="form-group">
+                <label><input type="checkbox" id="batchKeepAspect" checked> الحفاظ على النسبة</label>
+            </div>
+            <div id="batchResizePreview" class="preview-area" style="display:none;">
+                <div id="batchResizeList" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;"></div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="batchResizeBtn">تغيير الحجم وتحميل ZIP</button>
+            </div>
+        `;
+    },
+    init() {
+        let files = [];
+        const $ = id => document.getElementById(id);
+
+        function handleFiles(fileList) {
+            files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+            const list = $('batchResizeList');
+            list.innerHTML = '';
+            files.forEach(file => {
+                const div = document.createElement('div');
+                div.style.textAlign = 'center';
+                div.innerHTML = `<img src="${URL.createObjectURL(file)}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;"><br><small>${escapeHTML(file.name)}</small>`;
+                list.appendChild(div);
+            });
+            $('batchResizePreview').style.display = files.length ? 'block' : 'none';
+        }
+
+        async function resizeBatch() {
+            if (!files.length) { showToast('اختر صوراً أولاً', 'error'); return; }
+            showLoading(true);
+            try {
+                const zip = new JSZip();
+                const w = parseInt($('batchResizeWidth').value) || 800;
+                const h = parseInt($('batchResizeHeight').value) || 600;
+                const keepAspect = $('batchKeepAspect').checked;
+
+                for (const file of files) {
+                    const dataUrl = await new Promise(res => {
+                        const r = new FileReader();
+                        r.onload = e => res(e.target.result);
+                        r.readAsDataURL(file);
+                    });
+                    const img = await new Promise(res => {
+                        const i = new Image();
+                        i.onload = () => res(i);
+                        i.src = dataUrl;
+                    });
+
+                    let targetW = w, targetH = h;
+                    if (keepAspect) {
+                        const ratio = Math.min(w / img.width, h / img.height);
+                        targetW = Math.round(img.width * ratio);
+                        targetH = Math.round(img.height * ratio);
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = targetW;
+                    canvas.height = targetH;
+                    canvas.getContext('2d').drawImage(img, 0, 0, targetW, targetH);
+
+                    const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+                    zip.file(file.name.replace(/\.[^.]+$/, '') + `_${targetW}x${targetH}.png`, blob);
+                }
+
+                const content = await zip.generateAsync({ type: 'blob' });
+                downloadBlob(content, `resized_batch_${Date.now()}.zip`);
+                addToHistory('تغيير حجم دفعة', `${files.length} صورة`);
+                showToast(`تم تغيير حجم ${files.length} صورة`, 'success');
+            } catch (e) {
+                showToast('فشل: ' + e.message, 'error');
+            }
+            showLoading(false);
+        }
+
+        $('batchResizeUploadArea').onclick = () => $('batchResizeFileInput').click();
+        $('batchResizeBrowseBtn').onclick = e => { e.stopPropagation(); $('batchResizeFileInput').click(); };
+        $('batchResizeFileInput').onchange = e => handleFiles(e.target.files);
+        $('batchResizeBtn').onclick = () => showAdBeforeAction(resizeBatch);
+    }
+};
+
+// ========== 13) دمج الصور ==========
+ToolModules['image-merge'] = {
+    html() {
+        return `
+            <div class="upload-area" id="mergeImgUploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <h3>اختر صورتين أو أكثر للدمج</h3>
+                <button class="browse-btn" id="mergeImgBrowseBtn">اختر صوراً</button>
+                <input type="file" id="mergeImgFileInput" accept="image/*" multiple hidden>
+            </div>
+            <div class="form-group">
+                <label>اتجاه الدمج</label>
+                <select id="mergeDirection" class="form-control">
+                    <option value="horizontal">أفقي (جانباً إلى جانب)</option>
+                    <option value="vertical">عمودي (فوق بعض)</option>
+                </select>
+            </div>
+            <div id="mergeImgPreview" class="preview-area" style="display:none;">
+                <div id="mergeImgList" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;"></div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="mergeImgBtn">دمج الصور</button>
+            </div>
+        `;
+    },
+    init() {
+        let images = [];
+        const $ = id => document.getElementById(id);
+
+        async function handleFiles(fileList) {
+            images = [];
+            const list = $('mergeImgList');
+            list.innerHTML = '';
+            for (const file of Array.from(fileList)) {
+                if (!file.type.startsWith('image/')) continue;
+                const dataUrl = await new Promise(res => {
+                    const r = new FileReader();
+                    r.onload = e => res(e.target.result);
+                    r.readAsDataURL(file);
+                });
+                const img = await new Promise(res => {
+                    const i = new Image();
+                    i.onload = () => res(i);
+                    i.src = dataUrl;
+                });
+                images.push(img);
+                const div = document.createElement('div');
+                div.innerHTML = `<img src="${dataUrl}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;">`;
+                list.appendChild(div);
+            }
+            $('mergeImgPreview').style.display = images.length ? 'block' : 'none';
+        }
+
+        function mergeImages() {
+            if (images.length < 2) { showToast('اختر صورتين على الأقل', 'error'); return; }
+            const direction = $('mergeDirection').value;
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+
+            if (direction === 'horizontal') {
+                const totalW = images.reduce((s, i) => s + i.width, 0);
+                const maxH = Math.max(...images.map(i => i.height));
+                canvas.width = totalW;
+                canvas.height = maxH;
+                let x = 0;
+                images.forEach(img => {
+                    ctx.drawImage(img, x, (maxH - img.height) / 2);
+                    x += img.width;
+                });
+            } else {
+                const maxW = Math.max(...images.map(i => i.width));
+                const totalH = images.reduce((s, i) => s + i.height, 0);
+                canvas.width = maxW;
+                canvas.height = totalH;
+                let y = 0;
+                images.forEach(img => {
+                    ctx.drawImage(img, (maxW - img.width) / 2, y);
+                    y += img.height;
+                });
+            }
+
+            canvas.toBlob(blob => {
+                downloadBlob(blob, `merged_${Date.now()}.png`);
+                addToHistory('دمج الصور', `${images.length} صورة`);
+                showToast('تم دمج الصور بنجاح', 'success');
+            }, 'image/png');
+        }
+
+        $('mergeImgUploadArea').onclick = () => $('mergeImgFileInput').click();
+        $('mergeImgBrowseBtn').onclick = e => { e.stopPropagation(); $('mergeImgFileInput').click(); };
+        $('mergeImgFileInput').onchange = e => handleFiles(e.target.files);
+        $('mergeImgBtn').onclick = () => showAdBeforeAction(mergeImages);
+    }
+};
+
+// ========== 14) استخراج ألوان الصورة ==========
+ToolModules['image-color-extract'] = {
+    html() {
+        return `
+            <div class="upload-area" id="colorExtractUploadArea">
+                <i class="fas fa-palette"></i>
+                <h3>اختر صورة لاستخراج ألوانها</h3>
+                <button class="browse-btn" id="colorExtractBrowseBtn">اختر صورة</button>
+                <input type="file" id="colorExtractFileInput" accept="image/*" hidden>
+            </div>
+            <div id="colorExtractPreview" style="display:none;">
+                <div class="preview-area">
+                    <img id="colorExtractImg" style="max-width:250px;">
+                </div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="colorExtractBtn">استخراج الألوان</button>
+            </div>
+            <div id="colorExtractResult" style="display:none;">
+                <div id="colorPalette" style="display:flex;flex-wrap:wrap;gap:0.7rem;justify-content:center;margin-top:1rem;"></div>
+            </div>
+        `;
+    },
+    init() {
+        let img = null;
+        const $ = id => document.getElementById(id);
+
+        function handleFile(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const image = new Image();
+                image.onload = () => {
+                    img = image;
+                    $('colorExtractImg').src = e.target.result;
+                    $('colorExtractPreview').style.display = 'block';
+                };
+                image.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function rgbToHex(r, g, b) {
+            return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+        }
+
+        function extractColors() {
+            if (!img) { showToast('اختر صورة أولاً', 'error'); return; }
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width;
+            canvas.height = img.height;
+            canvas.getContext('2d').drawImage(img, 0, 0);
+            const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+
+            const colorCounts = {};
+            for (let i = 0; i < data.length; i += 4 * 10) {
+                const r = Math.round(data[i] / 32) * 32;
+                const g = Math.round(data[i + 1] / 32) * 32;
+                const b = Math.round(data[i + 2] / 32) * 32;
+                const key = `${r},${g},${b}`;
+                colorCounts[key] = (colorCounts[key] || 0) + 1;
+            }
+
+            const sorted = Object.entries(colorCounts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+            const palette = $('colorPalette');
+            palette.innerHTML = '';
+
+            sorted.forEach(([key, count]) => {
+                const [r, g, b] = key.split(',').map(Number);
+                const hex = rgbToHex(r, g, b);
+                const div = document.createElement('div');
+                div.style.cssText = 'text-align:center;cursor:pointer;';
+                div.innerHTML = `
+                    <div style="width:70px;height:70px;background:${hex};border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.3);margin-bottom:0.3rem;"></div>
+                    <small style="font-family:monospace;font-size:0.75rem;">${hex}</small>
+                `;
+                div.onclick = () => {
+                    navigator.clipboard.writeText(hex);
+                    showToast(`تم نسخ ${hex}`, 'success');
+                };
+                palette.appendChild(div);
+            });
+
+            $('colorExtractResult').style.display = 'block';
+            addToHistory('استخراج ألوان', `${sorted.length} لون`);
+            showToast('تم استخراج الألوان', 'success');
+        }
+
+        $('colorExtractUploadArea').onclick = () => $('colorExtractFileInput').click();
+        $('colorExtractBrowseBtn').onclick = e => { e.stopPropagation(); $('colorExtractFileInput').click(); };
+        $('colorExtractFileInput').onchange = e => handleFile(e.target.files[0]);
+        $('colorExtractBtn').onclick = () => showAdBeforeAction(extractColors);
+    }
+};
+
+// ========== 15) صورة إلى Base64 والعكس ==========
+ToolModules['image-base64'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>الوضع</label>
+                <select id="base64Mode" class="form-control">
+                    <option value="encode">صورة → Base64</option>
+                    <option value="decode">Base64 → صورة</option>
+                </select>
+            </div>
+            <div id="base64EncodeSection">
+                <div class="upload-area" id="base64UploadArea">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                    <h3>اختر صورة للتحويل</h3>
+                    <button class="browse-btn" id="base64BrowseBtn">اختر صورة</button>
+                    <input type="file" id="base64FileInput" accept="image/*" hidden>
+                </div>
+                <div id="base64Preview" style="display:none;">
+                    <div class="preview-area"><img id="base64PreviewImg" style="max-width:200px;"></div>
+                </div>
+                <div class="actions">
+                    <button class="btn btn-primary" id="encodeBase64Btn">تحويل إلى Base64</button>
+                </div>
+                <div id="base64Result" class="result-box" style="display:none;">
+                    <label style="font-weight:800;display:block;margin-bottom:0.5rem;">Base64:</label>
+                    <textarea id="base64Output" class="form-control" rows="6" readonly style="direction:ltr;text-align:left;"></textarea>
+                    <div class="actions">
+                        <button class="btn btn-success" id="copyBase64Btn">نسخ</button>
+                    </div>
+                </div>
+            </div>
+            <div id="base64DecodeSection" style="display:none;">
+                <div class="form-group">
+                    <label>الصق نص Base64 هنا</label>
+                    <textarea id="base64Input" class="form-control" rows="5" placeholder="data:image/png;base64,... أو النص فقط" style="direction:ltr;text-align:left;"></textarea>
+                </div>
+                <div class="actions">
+                    <button class="btn btn-primary" id="decodeBase64Btn">تحويل إلى صورة</button>
+                </div>
+                <div id="base64DecodeResult" class="preview-area" style="display:none;">
+                    <img id="base64DecodedImg" style="max-width:250px;">
+                    <div class="actions">
+                        <button class="btn btn-success" id="downloadDecodedBtn">تحميل</button>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+    init() {
+        let currentFile = null;
+        let decodedBlob = null;
+        const $ = id => document.getElementById(id);
+
+        $('base64Mode').onchange = () => {
+            const mode = $('base64Mode').value;
+            $('base64EncodeSection').style.display = mode === 'encode' ? 'block' : 'none';
+            $('base64DecodeSection').style.display = mode === 'decode' ? 'block' : 'none';
+        };
+
+        $('base64UploadArea').onclick = () => $('base64FileInput').click();
+        $('base64BrowseBtn').onclick = e => { e.stopPropagation(); $('base64FileInput').click(); };
+        $('base64FileInput').onchange = e => {
+            const file = e.target.files[0];
+            if (!file) return;
+            currentFile = file;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                $('base64PreviewImg').src = ev.target.result;
+                $('base64Preview').style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        };
+
+        $('encodeBase64Btn').onclick = () => {
+            if (!currentFile) { showToast('اختر صورة أولاً', 'error'); return; }
+            const reader = new FileReader();
+            reader.onload = ev => {
+                $('base64Output').value = ev.target.result;
+                $('base64Result').style.display = 'block';
+                addToHistory('صورة إلى Base64', '');
+                showToast('تم التحويل بنجاح', 'success');
+            };
+            reader.readAsDataURL(currentFile);
+        };
+
+        $('copyBase64Btn').onclick = () => {
+            navigator.clipboard.writeText($('base64Output').value);
+            showToast('تم النسخ', 'success');
+        };
+
+        $('decodeBase64Btn').onclick = () => {
+            let text = $('base64Input').value.trim();
+            if (!text) { showToast('الصق نص Base64', 'error'); return; }
+            if (!text.startsWith('data:')) {
+                text = 'data:image/png;base64,' + text;
+            }
+            try {
+                const byteString = atob(text.split(',')[1]);
+                const mimeString = text.split(',')[0].split(':')[1].split(';')[0];
+                const ab = new ArrayBuffer(byteString.length);
+                const ia = new Uint8Array(ab);
+                for (let i = 0; i < byteString.length; i++) ia[i] = byteString.charCodeAt(i);
+                decodedBlob = new Blob([ab], { type: mimeString });
+                const url = URL.createObjectURL(decodedBlob);
+                $('base64DecodedImg').src = url;
+                $('base64DecodeResult').style.display = 'block';
+                addToHistory('Base64 إلى صورة', '');
+                showToast('تم التحويل بنجاح', 'success');
+            } catch (e) {
+                showToast('نص Base64 غير صالح', 'error');
+            }
+        };
+
+        $('downloadDecodedBtn').onclick = () => {
+            if (!decodedBlob) return;
+            downloadBlob(decodedBlob, `from_base64_${Date.now()}.png`);
+            showToast('تم التحميل', 'success');
+        };
+    }
+};
+
+// ========== 16) مقارنة صورتين ==========
+ToolModules['image-compare'] = {
+    html() {
+        return `
+            <div class="form-group">
+                <label>الصورة الأولى</label>
+                <input type="file" id="compareImg1" class="form-control" accept="image/*">
+            </div>
+            <div class="form-group">
+                <label>الصورة الثانية</label>
+                <input type="file" id="compareImg2" class="form-control" accept="image/*">
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="compareBtn">مقارنة</button>
+            </div>
+            <div id="compareResult" style="display:none;">
+                <div class="preview-area">
+                    <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
+                        <div><p>الأولى</p><img id="comparePreview1" style="max-width:180px;"></div>
+                        <div><p>الثانية</p><img id="comparePreview2" style="max-width:180px;"></div>
+                        <div><p>الفرق</p><img id="compareDiffImg" style="max-width:180px;"></div>
+                    </div>
+                    <div id="compareStats" style="margin-top:1rem;color:var(--text-light);"></div>
+                </div>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+        let img1 = null, img2 = null;
+
+        function loadImage(input, cb) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = new Image();
+                img.onload = () => cb(img, e.target.result);
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        $('compareImg1').onchange = () => loadImage($('compareImg1'), (img, src) => {
+            img1 = img;
+            $('comparePreview1').src = src;
+        });
+        $('compareImg2').onchange = () => loadImage($('compareImg2'), (img, src) => {
+            img2 = img;
+            $('comparePreview2').src = src;
+        });
+
+        $('compareBtn').onclick = () => {
+            if (!img1 || !img2) { showToast('اختر صورتين أولاً', 'error'); return; }
+            const w = Math.min(img1.width, img2.width);
+            const h = Math.min(img1.height, img2.height);
+
+            const c1 = document.createElement('canvas');
+            c1.width = w; c1.height = h;
+            const ctx1 = c1.getContext('2d');
+            ctx1.drawImage(img1, 0, 0, w, h);
+            const d1 = ctx1.getImageData(0, 0, w, h).data;
+
+            const c2 = document.createElement('canvas');
+            c2.width = w; c2.height = h;
+            const ctx2 = c2.getContext('2d');
+            ctx2.drawImage(img2, 0, 0, w, h);
+            const d2 = ctx2.getImageData(0, 0, w, h).data;
+
+            const diffCanvas = document.createElement('canvas');
+            diffCanvas.width = w;
+            diffCanvas.height = h;
+            const diffCtx = diffCanvas.getContext('2d');
+            const diffData = diffCtx.createImageData(w, h);
+            let diffCount = 0;
+
+            for (let i = 0; i < d1.length; i += 4) {
+                const dr = Math.abs(d1[i] - d2[i]);
+                const dg = Math.abs(d1[i + 1] - d2[i + 1]);
+                const db = Math.abs(d1[i + 2] - d2[i + 2]);
+                const diff = (dr + dg + db) / 3;
+                if (diff > 10) diffCount++;
+                diffData.data[i] = Math.min(255, dr * 3);
+                diffData.data[i + 1] = Math.min(255, dg * 3);
+                diffData.data[i + 2] = Math.min(255, db * 3);
+                diffData.data[i + 3] = 255;
+            }
+            diffCtx.putImageData(diffData, 0, 0);
+
+            $('compareDiffImg').src = diffCanvas.toDataURL('image/png');
+            const totalPixels = (w * h);
+            const pct = ((diffCount / totalPixels) * 100).toFixed(2);
+            $('compareStats').innerHTML = `عدد البكسلات المختلفة: ${diffCount} من ${totalPixels} (${pct}%)`;
+            $('compareResult').style.display = 'block';
+            addToHistory('مقارنة الصور', `${pct}% اختلاف`);
+            showToast('تمت المقارنة', 'success');
+        };
+    }
+};
+
+// ========== 17) صور إلى GIF ==========
+ToolModules['image-to-gif'] = {
+    html() {
+        return `
+            <div class="upload-area" id="gifUploadArea">
+                <i class="fas fa-images"></i>
+                <h3>اختر عدة صور لتحويلها إلى GIF</h3>
+                <button class="browse-btn" id="gifBrowseBtn">اختر صوراً</button>
+                <input type="file" id="gifFileInput" accept="image/*" multiple hidden>
+            </div>
+            <div class="form-group">
+                <label>سرعة الإطارات: <span id="gifDelayValue">500</span> ملي ثانية</label>
+                <input type="range" id="gifDelay" min="100" max="2000" step="100" value="500">
+            </div>
+            <div id="gifPreview" class="preview-area" style="display:none;">
+                <div id="gifFileList" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;"></div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="createGifBtn">إنشاء GIF</button>
+            </div>
+        `;
+    },
+    init() {
+        let files = [];
+        const $ = id => document.getElementById(id);
+
+        $('gifDelay').oninput = () => $('gifDelayValue').textContent = $('gifDelay').value;
+
+        function handleFiles(fileList) {
+            files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+            const list = $('gifFileList');
+            list.innerHTML = '';
+            files.forEach(file => {
+                const div = document.createElement('div');
+                div.innerHTML = `<img src="${URL.createObjectURL(file)}" style="width:80px;height:80px;object-fit:cover;border-radius:8px;">`;
+                list.appendChild(div);
+            });
+            $('gifPreview').style.display = files.length ? 'block' : 'none';
+        }
+
+        async function createGif() {
+            if (files.length < 2) { showToast('اختر صورتين على الأقل', 'error'); return; }
+            if (typeof GIF === 'undefined') {
+                showToast('مكتبة GIF غير محملة', 'error');
+                return;
+            }
+            showLoading(true);
+            try {
+                const delay = parseInt($('gifDelay').value);
+                const gif = new GIF({
+                    workers: 2,
+                    quality: 10,
+                    width: 320,
+                    height: 320
+                });
+
+                for (const file of files) {
+                    const dataUrl = await new Promise(res => {
+                        const r = new FileReader();
+                        r.onload = e => res(e.target.result);
+                        r.readAsDataURL(file);
+                    });
+                    const img = await new Promise(res => {
+                        const i = new Image();
+                        i.onload = () => res(i);
+                        i.src = dataUrl;
+                    });
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 320;
+                    canvas.height = 320;
+                    canvas.getContext('2d').drawImage(img, 0, 0, 320, 320);
+                    gif.addFrame(canvas, { delay });
+                }
+
+                gif.on('finished', blob => {
+                    downloadBlob(blob, `animation_${Date.now()}.gif`);
+                    addToHistory('صور إلى GIF', `${files.length} صورة`);
+                    showToast('تم إنشاء GIF بنجاح', 'success');
+                    showLoading(false);
+                });
+                gif.render();
+            } catch (e) {
+                showToast('فشل: ' + e.message, 'error');
+                showLoading(false);
+            }
+        }
+
+        $('gifUploadArea').onclick = () => $('gifFileInput').click();
+        $('gifBrowseBtn').onclick = e => { e.stopPropagation(); $('gifFileInput').click(); };
+        $('gifFileInput').onchange = e => handleFiles(e.target.files);
+        $('createGifBtn').onclick = () => showAdBeforeAction(createGif);
+    }
+};
+
+// ========== 18) معلومات الصورة ==========
+ToolModules['image-metadata'] = {
+    html() {
+        return `
+            <div class="upload-area" id="metaUploadArea">
+                <i class="fas fa-info-circle"></i>
+                <h3>اختر صورة لعرض معلوماتها</h3>
+                <button class="browse-btn" id="metaBrowseBtn">اختر صورة</button>
+                <input type="file" id="metaFileInput" accept="image/*" hidden>
+            </div>
+            <div id="metaResult" class="result-box" style="display:none;">
+                <div class="preview-area">
+                    <img id="metaPreviewImg" style="max-width:200px;">
+                </div>
+                <div id="metaInfo" style="margin-top:1rem;"></div>
+            </div>
+        `;
+    },
+    init() {
+        const $ = id => document.getElementById(id);
+
+        $('metaUploadArea').onclick = () => $('metaFileInput').click();
+        $('metaBrowseBtn').onclick = e => { e.stopPropagation(); $('metaFileInput').click(); };
+        $('metaFileInput').onchange = e => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    const orientation = img.naturalWidth > img.naturalHeight ? 'أفقي' : img.naturalWidth < img.naturalHeight ? 'عمودي' : 'مربع';
+                    const megapixels = ((img.width * img.height) / 1000000).toFixed(2);
+                    const info = `
+                        <p><strong>اسم الملف:</strong> ${escapeHTML(file.name)}</p>
+                        <p><strong>الحجم:</strong> ${formatFileSize(file.size)}</p>
+                        <p><strong>النوع:</strong> ${escapeHTML(file.type || 'غير معروف')}</p>
+                        <p><strong>الأبعاد:</strong> ${img.width} × ${img.height} بكسل</p>
+                        <p><strong>الميغابكسل:</strong> ${megapixels} MP</p>
+                        <p><strong>الاتجاه:</strong> ${orientation}</p>
+                        <p><strong>آخر تعديل:</strong> ${new Date(file.lastModified).toLocaleString('ar-EG')}</p>
+                    `;
+                    $('metaInfo').innerHTML = info;
+                    $('metaPreviewImg').src = ev.target.result;
+                    $('metaResult').style.display = 'block';
+                    addToHistory('معلومات الصورة', file.name);
+                    showToast('تم عرض المعلومات', 'success');
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+    }
+};

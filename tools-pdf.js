@@ -432,3 +432,626 @@ ToolModules['pdf-protect'] = {
         $('doProtectPdfBtn').onclick = () => showAdBeforeAction(protectPdf);
     }
 };
+// ========== 7) تدوير صفحات PDF ==========
+ToolModules['rotate-pdf'] = {
+    html() {
+        return `
+            <div class="upload-area" id="rotatePdfUploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <h3>اختر PDF للتدوير</h3>
+                <button class="browse-btn" id="rotatePdfBrowseBtn">اختر PDF</button>
+                <input type="file" id="rotatePdfFile" accept=".pdf" hidden>
+            </div>
+            <div class="form-group">
+                <label>زاوية التدوير</label>
+                <select id="rotateAngle" class="form-control">
+                    <option value="90">90° يميناً</option>
+                    <option value="180">180°</option>
+                    <option value="270">90° يساراً</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>نطاق الصفحات (اتركه فارغاً للكل)</label>
+                <input type="text" id="rotatePages" class="form-control" placeholder="مثال: 1,3,5 أو 2-5" style="direction:ltr;">
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="doRotatePdfBtn">تدوير PDF</button>
+            </div>
+        `;
+    },
+    init() {
+        let pdfFile = null;
+        const $ = id => document.getElementById(id);
+
+        function handleFile(file) {
+            if (!file) return;
+            pdfFile = file;
+            showToast('تم اختيار ملف PDF', 'info');
+        }
+
+        function parsePages(input, totalPages) {
+            if (!input.trim()) return Array.from({ length: totalPages }, (_, i) => i);
+            const pages = new Set();
+            input.split(',').forEach(part => {
+                part = part.trim();
+                if (part.includes('-')) {
+                    const [a, b] = part.split('-').map(Number);
+                    for (let i = a; i <= b; i++) if (i >= 1 && i <= totalPages) pages.add(i - 1);
+                } else {
+                    const n = Number(part);
+                    if (n >= 1 && n <= totalPages) pages.add(n - 1);
+                }
+            });
+            return Array.from(pages);
+        }
+
+        async function rotatePdf() {
+            if (!pdfFile) { showToast('اختر ملف PDF أولاً', 'error'); return; }
+            showLoading(true);
+            try {
+                const { PDFDocument, degrees } = PDFLib;
+                const arrayBuffer = await pdfFile.arrayBuffer();
+                const pdfDoc = await PDFDocument.load(arrayBuffer);
+                const angle = parseInt($('rotateAngle').value);
+                const totalPages = pdfDoc.getPageCount();
+                const pages = parsePages($('rotatePages').value, totalPages);
+
+                pages.forEach(i => {
+                    const page = pdfDoc.getPage(i);
+                    const current = page.getRotation().angle;
+                    page.setRotation(degrees((current + angle) % 360));
+                });
+
+                const pdfBytes = await pdfDoc.save();
+                downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), `rotated_${pdfFile.name}`);
+                addToHistory('تدوير PDF', `${pages.length} صفحة`);
+                showToast('تم تدوير PDF بنجاح', 'success');
+            } catch (e) {
+                showToast('فشل التدوير: ' + e.message, 'error');
+            }
+            showLoading(false);
+        }
+
+        $('rotatePdfUploadArea').onclick = () => $('rotatePdfFile').click();
+        $('rotatePdfBrowseBtn').onclick = e => { e.stopPropagation(); $('rotatePdfFile').click(); };
+        $('rotatePdfFile').onchange = e => handleFile(e.target.files[0]);
+        $('doRotatePdfBtn').onclick = () => showAdBeforeAction(rotatePdf);
+    }
+};
+
+// ========== 8) استخراج النص من PDF ==========
+ToolModules['pdf-to-text'] = {
+    html() {
+        return `
+            <div class="upload-area" id="pdfToTextUploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <h3>اختر PDF لاستخراج النص</h3>
+                <button class="browse-btn" id="pdfToTextBrowseBtn">اختر PDF</button>
+                <input type="file" id="pdfToTextFile" accept=".pdf" hidden>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="doPdfToTextBtn">استخراج النص</button>
+            </div>
+            <div id="pdfTextResult" class="result-box" style="display:none;">
+                <p><strong>النص المستخرج:</strong></p>
+                <textarea id="pdfTextContent" class="form-control" rows="10" readonly style="direction:ltr;text-align:left;"></textarea>
+                <div class="actions">
+                    <button class="btn btn-success" id="copyPdfTextBtn">نسخ النص</button>
+                    <button class="btn btn-info" id="downloadPdfTextBtn">تحميل .txt</button>
+                </div>
+            </div>
+        `;
+    },
+    init() {
+        let pdfFile = null;
+        const $ = id => document.getElementById(id);
+
+        function handleFile(file) {
+            if (!file) return;
+            pdfFile = file;
+            showToast('تم اختيار ملف PDF', 'info');
+        }
+
+        async function extractText() {
+            if (!pdfFile) { showToast('اختر ملف PDF أولاً', 'error'); return; }
+            showLoading(true);
+            try {
+                const arrayBuffer = await pdfFile.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                let fullText = '';
+
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const textContent = await page.getTextContent();
+                    const pageText = textContent.items.map(item => item.str).join(' ');
+                    fullText += `--- صفحة ${i} ---\n${pageText}\n\n`;
+                }
+
+                $('pdfTextContent').value = fullText;
+                $('pdfTextResult').style.display = 'block';
+                addToHistory('PDF إلى نص', `${pdf.numPages} صفحة`);
+                showToast('تم استخراج النص بنجاح', 'success');
+            } catch (e) {
+                showToast('فشل الاستخراج: ' + e.message, 'error');
+            }
+            showLoading(false);
+        }
+
+        $('pdfToTextUploadArea').onclick = () => $('pdfToTextFile').click();
+        $('pdfToTextBrowseBtn').onclick = e => { e.stopPropagation(); $('pdfToTextFile').click(); };
+        $('pdfToTextFile').onchange = e => handleFile(e.target.files[0]);
+        $('doPdfToTextBtn').onclick = () => showAdBeforeAction(extractText);
+
+        $('copyPdfTextBtn').onclick = () => {
+            navigator.clipboard.writeText($('pdfTextContent').value);
+            showToast('تم نسخ النص', 'success');
+        };
+
+        $('downloadPdfTextBtn').onclick = () => {
+            const blob = new Blob([$('pdfTextContent').value], { type: 'text/plain;charset=utf-8' });
+            downloadBlob(blob, `pdf_text_${Date.now()}.txt`);
+            showToast('تم التحميل', 'success');
+        };
+    }
+};
+
+// ========== 9) إضافة أرقام صفحات ==========
+ToolModules['pdf-page-numbers'] = {
+    html() {
+        return `
+            <div class="upload-area" id="pdfNumbersUploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <h3>اختر PDF لإضافة أرقام صفحات</h3>
+                <button class="browse-btn" id="pdfNumbersBrowseBtn">اختر PDF</button>
+                <input type="file" id="pdfNumbersFile" accept=".pdf" hidden>
+            </div>
+            <div class="form-group">
+                <label>موضع الرقم</label>
+                <select id="numbersPosition" class="form-control">
+                    <option value="bottom-center">أسفل الوسط</option>
+                    <option value="bottom-right">أسفل اليمين</option>
+                    <option value="bottom-left">أسفل اليسار</option>
+                    <option value="top-center">أعلى الوسط</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>حجم الخط: <span id="numbersFontSizeValue">12</span></label>
+                <input type="range" id="numbersFontSize" min="8" max="24" value="12">
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="doPdfNumbersBtn">إضافة الأرقام</button>
+            </div>
+        `;
+    },
+    init() {
+        let pdfFile = null;
+        const $ = id => document.getElementById(id);
+
+        $('numbersFontSize').oninput = () => $('numbersFontSizeValue').textContent = $('numbersFontSize').value;
+
+        function handleFile(file) {
+            if (!file) return;
+            pdfFile = file;
+            showToast('تم اختيار ملف PDF', 'info');
+        }
+
+        async function addNumbers() {
+            if (!pdfFile) { showToast('اختر ملف PDF أولاً', 'error'); return; }
+            showLoading(true);
+            try {
+                const { PDFDocument, rgb, StandardFonts } = PDFLib;
+                const arrayBuffer = await pdfFile.arrayBuffer();
+                const pdfDoc = await PDFDocument.load(arrayBuffer);
+                const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+                const pages = pdfDoc.getPages();
+                const fontSize = parseInt($('numbersFontSize').value);
+                const position = $('numbersPosition').value;
+
+                pages.forEach((page, idx) => {
+                    const { width, height } = page.getSize();
+                    const text = String(idx + 1);
+                    const textWidth = font.widthOfTextAtSize(text, fontSize);
+                    let x, y;
+                    if (position === 'bottom-center') { x = (width - textWidth) / 2; y = 20; }
+                    else if (position === 'bottom-right') { x = width - textWidth - 20; y = 20; }
+                    else if (position === 'bottom-left') { x = 20; y = 20; }
+                    else { x = (width - textWidth) / 2; y = height - fontSize - 20; }
+                    page.drawText(text, { x, y, size: fontSize, font, color: rgb(0.3, 0.3, 0.3) });
+                });
+
+                const pdfBytes = await pdfDoc.save();
+                downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), `numbered_${pdfFile.name}`);
+                addToHistory('أرقام صفحات PDF', `${pages.length} صفحة`);
+                showToast('تم إضافة الأرقام بنجاح', 'success');
+            } catch (e) {
+                showToast('فشل الإضافة: ' + e.message, 'error');
+            }
+            showLoading(false);
+        }
+
+        $('pdfNumbersUploadArea').onclick = () => $('pdfNumbersFile').click();
+        $('pdfNumbersBrowseBtn').onclick = e => { e.stopPropagation(); $('pdfNumbersFile').click(); };
+        $('pdfNumbersFile').onchange = e => handleFile(e.target.files[0]);
+        $('doPdfNumbersBtn').onclick = () => showAdBeforeAction(addNumbers);
+    }
+};
+
+// ========== 10) إضافة علامة مائية ==========
+ToolModules['pdf-watermark'] = {
+    html() {
+        return `
+            <div class="upload-area" id="pdfWatermarkUploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <h3>اختر PDF لإضافة علامة مائية</h3>
+                <button class="browse-btn" id="pdfWatermarkBrowseBtn">اختر PDF</button>
+                <input type="file" id="pdfWatermarkFile" accept=".pdf" hidden>
+            </div>
+            <div class="form-group">
+                <label>نص العلامة المائية</label>
+                <input type="text" id="watermarkText" class="form-control" placeholder="مثال: سري">
+            </div>
+            <div class="form-group">
+                <label>الشفافية: <span id="watermarkOpacityValue">0.3</span></label>
+                <input type="range" id="watermarkOpacity" min="0.1" max="1" step="0.05" value="0.3">
+            </div>
+            <div class="form-group">
+                <label>حجم الخط: <span id="watermarkFontSizeValue">50</span></label>
+                <input type="range" id="watermarkFontSize" min="20" max="100" value="50">
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="doPdfWatermarkBtn">إضافة العلامة</button>
+            </div>
+        `;
+    },
+    init() {
+        let pdfFile = null;
+        const $ = id => document.getElementById(id);
+
+        $('watermarkOpacity').oninput = () => $('watermarkOpacityValue').textContent = $('watermarkOpacity').value;
+        $('watermarkFontSize').oninput = () => $('watermarkFontSizeValue').textContent = $('watermarkFontSize').value;
+
+        function handleFile(file) {
+            if (!file) return;
+            pdfFile = file;
+            showToast('تم اختيار ملف PDF', 'info');
+        }
+
+        async function addWatermark() {
+            if (!pdfFile) { showToast('اختر ملف PDF أولاً', 'error'); return; }
+            const text = $('watermarkText').value.trim();
+            if (!text) { showToast('أدخل نص العلامة المائية', 'error'); return; }
+            showLoading(true);
+            try {
+                const { PDFDocument, rgb, StandardFonts, degrees } = PDFLib;
+                const arrayBuffer = await pdfFile.arrayBuffer();
+                const pdfDoc = await PDFDocument.load(arrayBuffer);
+                const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+                const pages = pdfDoc.getPages();
+                const opacity = parseFloat($('watermarkOpacity').value);
+                const fontSize = parseInt($('watermarkFontSize').value);
+
+                pages.forEach(page => {
+                    const { width, height } = page.getSize();
+                    const textWidth = font.widthOfTextAtSize(text, fontSize);
+                    const textHeight = font.heightAtSize(fontSize);
+                    page.drawText(text, {
+                        x: (width - textWidth) / 2,
+                        y: (height - textHeight) / 2,
+                        size: fontSize,
+                        font,
+                        color: rgb(0.6, 0.6, 0.6),
+                        opacity,
+                        rotate: degrees(-30)
+                    });
+                });
+
+                const pdfBytes = await pdfDoc.save();
+                downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), `watermarked_${pdfFile.name}`);
+                addToHistory('علامة مائية PDF', text);
+                showToast('تم إضافة العلامة المائية', 'success');
+            } catch (e) {
+                showToast('فشل الإضافة: ' + e.message, 'error');
+            }
+            showLoading(false);
+        }
+
+        $('pdfWatermarkUploadArea').onclick = () => $('pdfWatermarkFile').click();
+        $('pdfWatermarkBrowseBtn').onclick = e => { e.stopPropagation(); $('pdfWatermarkFile').click(); };
+        $('pdfWatermarkFile').onchange = e => handleFile(e.target.files[0]);
+        $('doPdfWatermarkBtn').onclick = () => showAdBeforeAction(addWatermark);
+    }
+};
+
+// ========== 11) استخراج صفحات محددة ==========
+ToolModules['pdf-extract-pages'] = {
+    html() {
+        return `
+            <div class="upload-area" id="pdfExtractUploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <h3>اختر PDF لاستخراج صفحات</h3>
+                <button class="browse-btn" id="pdfExtractBrowseBtn">اختر PDF</button>
+                <input type="file" id="pdfExtractFile" accept=".pdf" hidden>
+            </div>
+            <div class="form-group">
+                <label>أرقام الصفحات (مثل 1,3,5 أو 2-5)</label>
+                <input type="text" id="extractPagesInput" class="form-control" placeholder="1,3,5-8" style="direction:ltr;">
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="doPdfExtractBtn">استخراج</button>
+            </div>
+        `;
+    },
+    init() {
+        let pdfFile = null;
+        const $ = id => document.getElementById(id);
+
+        function handleFile(file) {
+            if (!file) return;
+            pdfFile = file;
+            showToast('تم اختيار ملف PDF', 'info');
+        }
+
+        function parsePages(input, totalPages) {
+            const pages = new Set();
+            input.split(',').forEach(part => {
+                part = part.trim();
+                if (part.includes('-')) {
+                    const [a, b] = part.split('-').map(Number);
+                    for (let i = a; i <= b; i++) if (i >= 1 && i <= totalPages) pages.add(i - 1);
+                } else {
+                    const n = Number(part);
+                    if (n >= 1 && n <= totalPages) pages.add(n - 1);
+                }
+            });
+            return Array.from(pages);
+        }
+
+        async function extractPages() {
+            if (!pdfFile) { showToast('اختر ملف PDF أولاً', 'error'); return; }
+            const input = $('extractPagesInput').value.trim();
+            if (!input) { showToast('أدخل أرقام الصفحات', 'error'); return; }
+            showLoading(true);
+            try {
+                const { PDFDocument } = PDFLib;
+                const arrayBuffer = await pdfFile.arrayBuffer();
+                const sourcePdf = await PDFDocument.load(arrayBuffer);
+                const total = sourcePdf.getPageCount();
+                const pages = parsePages(input, total);
+                if (pages.length === 0) { showToast('لا توجد صفحات صالحة', 'error'); showLoading(false); return; }
+
+                const newPdf = await PDFDocument.create();
+                const copied = await newPdf.copyPages(sourcePdf, pages);
+                copied.forEach(p => newPdf.addPage(p));
+
+                const pdfBytes = await newPdf.save();
+                downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), `extracted_${Date.now()}.pdf`);
+                addToHistory('استخراج صفحات', `${pages.length} صفحة`);
+                showToast(`تم استخراج ${pages.length} صفحة`, 'success');
+            } catch (e) {
+                showToast('فشل الاستخراج: ' + e.message, 'error');
+            }
+            showLoading(false);
+        }
+
+        $('pdfExtractUploadArea').onclick = () => $('pdfExtractFile').click();
+        $('pdfExtractBrowseBtn').onclick = e => { e.stopPropagation(); $('pdfExtractFile').click(); };
+        $('pdfExtractFile').onchange = e => handleFile(e.target.files[0]);
+        $('doPdfExtractBtn').onclick = () => showAdBeforeAction(extractPages);
+    }
+};
+
+// ========== 12) حذف صفحات محددة ==========
+ToolModules['pdf-delete-pages'] = {
+    html() {
+        return `
+            <div class="upload-area" id="pdfDeleteUploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <h3>اختر PDF لحذف صفحات</h3>
+                <button class="browse-btn" id="pdfDeleteBrowseBtn">اختر PDF</button>
+                <input type="file" id="pdfDeleteFile" accept=".pdf" hidden>
+            </div>
+            <div class="form-group">
+                <label>أرقام الصفحات المراد حذفها (مثل 1,3,5 أو 2-5)</label>
+                <input type="text" id="deletePagesInput" class="form-control" placeholder="1,3,5-8" style="direction:ltr;">
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="doPdfDeleteBtn">حذف الصفحات</button>
+            </div>
+        `;
+    },
+    init() {
+        let pdfFile = null;
+        const $ = id => document.getElementById(id);
+
+        function handleFile(file) {
+            if (!file) return;
+            pdfFile = file;
+            showToast('تم اختيار ملف PDF', 'info');
+        }
+
+        function parsePages(input, totalPages) {
+            const pages = new Set();
+            input.split(',').forEach(part => {
+                part = part.trim();
+                if (part.includes('-')) {
+                    const [a, b] = part.split('-').map(Number);
+                    for (let i = a; i <= b; i++) if (i >= 1 && i <= totalPages) pages.add(i - 1);
+                } else {
+                    const n = Number(part);
+                    if (n >= 1 && n <= totalPages) pages.add(n - 1);
+                }
+            });
+            return Array.from(pages);
+        }
+
+        async function deletePages() {
+            if (!pdfFile) { showToast('اختر ملف PDF أولاً', 'error'); return; }
+            const input = $('deletePagesInput').value.trim();
+            if (!input) { showToast('أدخل أرقام الصفحات', 'error'); return; }
+            showLoading(true);
+            try {
+                const { PDFDocument } = PDFLib;
+                const arrayBuffer = await pdfFile.arrayBuffer();
+                const pdfDoc = await PDFDocument.load(arrayBuffer);
+                const total = pdfDoc.getPageCount();
+                const toDelete = parsePages(input, total);
+                if (toDelete.length >= total) { showToast('لا يمكن حذف جميع الصفحات', 'error'); showLoading(false); return; }
+
+                // حذف من الأعلى للأسفل لتجنب تغيير الفهارس
+                toDelete.sort((a, b) => b - a).forEach(i => pdfDoc.removePage(i));
+
+                const pdfBytes = await pdfDoc.save();
+                downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), `deleted_${pdfFile.name}`);
+                addToHistory('حذف صفحات', `${toDelete.length} صفحة`);
+                showToast(`تم حذف ${toDelete.length} صفحة`, 'success');
+            } catch (e) {
+                showToast('فشل الحذف: ' + e.message, 'error');
+            }
+            showLoading(false);
+        }
+
+        $('pdfDeleteUploadArea').onclick = () => $('pdfDeleteFile').click();
+        $('pdfDeleteBrowseBtn').onclick = e => { e.stopPropagation(); $('pdfDeleteFile').click(); };
+        $('pdfDeleteFile').onchange = e => handleFile(e.target.files[0]);
+        $('doPdfDeleteBtn').onclick = () => showAdBeforeAction(deletePages);
+    }
+};
+
+// ========== 13) إعادة ترتيب الصفحات ==========
+ToolModules['pdf-reorder-pages'] = {
+    html() {
+        return `
+            <div class="upload-area" id="pdfReorderUploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <h3>اختر PDF لإعادة ترتيب الصفحات</h3>
+                <button class="browse-btn" id="pdfReorderBrowseBtn">اختر PDF</button>
+                <input type="file" id="pdfReorderFile" accept=".pdf" hidden>
+            </div>
+            <div class="form-group">
+                <label>الترتيب الجديد (أرقام الصفحات مفصولة بفواصل)</label>
+                <input type="text" id="reorderInput" class="form-control" placeholder="3,1,2,4" style="direction:ltr;">
+                <small style="color:var(--text-light);font-size:0.85rem;">مثال: 3,1,2,4 يعني الصفحة 3 ثم 1 ثم 2 ثم 4</small>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="doPdfReorderBtn">إعادة الترتيب</button>
+            </div>
+        `;
+    },
+    init() {
+        let pdfFile = null;
+        const $ = id => document.getElementById(id);
+
+        function handleFile(file) {
+            if (!file) return;
+            pdfFile = file;
+            showToast('تم اختيار ملف PDF', 'info');
+        }
+
+        async function reorderPages() {
+            if (!pdfFile) { showToast('اختر ملف PDF أولاً', 'error'); return; }
+            const input = $('reorderInput').value.trim();
+            if (!input) { showToast('أدخل الترتيب الجديد', 'error'); return; }
+            showLoading(true);
+            try {
+                const { PDFDocument } = PDFLib;
+                const arrayBuffer = await pdfFile.arrayBuffer();
+                const sourcePdf = await PDFDocument.load(arrayBuffer);
+                const total = sourcePdf.getPageCount();
+                const order = input.split(',').map(n => Number(n.trim()) - 1).filter(n => n >= 0 && n < total);
+                if (order.length === 0) { showToast('ترتيب غير صالح', 'error'); showLoading(false); return; }
+
+                const newPdf = await PDFDocument.create();
+                const copied = await newPdf.copyPages(sourcePdf, order);
+                copied.forEach(p => newPdf.addPage(p));
+
+                const pdfBytes = await newPdf.save();
+                downloadBlob(new Blob([pdfBytes], { type: 'application/pdf' }), `reordered_${Date.now()}.pdf`);
+                addToHistory('إعادة ترتيب PDF', `${order.length} صفحة`);
+                showToast('تم إعادة الترتيب بنجاح', 'success');
+            } catch (e) {
+                showToast('فشل الترتيب: ' + e.message, 'error');
+            }
+            showLoading(false);
+        }
+
+        $('pdfReorderUploadArea').onclick = () => $('pdfReorderFile').click();
+        $('pdfReorderBrowseBtn').onclick = e => { e.stopPropagation(); $('pdfReorderFile').click(); };
+        $('pdfReorderFile').onchange = e => handleFile(e.target.files[0]);
+        $('doPdfReorderBtn').onclick = () => showAdBeforeAction(reorderPages);
+    }
+};
+
+// ========== 14) معلومات PDF ==========
+ToolModules['pdf-info'] = {
+    html() {
+        return `
+            <div class="upload-area" id="pdfInfoUploadArea">
+                <i class="fas fa-cloud-upload-alt"></i>
+                <h3>اختر PDF لعرض معلوماته</h3>
+                <button class="browse-btn" id="pdfInfoBrowseBtn">اختر PDF</button>
+                <input type="file" id="pdfInfoFile" accept=".pdf" hidden>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="doPdfInfoBtn">عرض المعلومات</button>
+            </div>
+            <div id="pdfInfoResult" class="result-box" style="display:none;">
+                <div id="pdfInfoContent"></div>
+            </div>
+        `;
+    },
+    init() {
+        let pdfFile = null;
+        const $ = id => document.getElementById(id);
+
+        function handleFile(file) {
+            if (!file) return;
+            pdfFile = file;
+            showToast('تم اختيار ملف PDF', 'info');
+        }
+
+        async function showInfo() {
+            if (!pdfFile) { showToast('اختر ملف PDF أولاً', 'error'); return; }
+            showLoading(true);
+            try {
+                const { PDFDocument } = PDFLib;
+                const arrayBuffer = await pdfFile.arrayBuffer();
+                const pdfDoc = await PDFDocument.load(arrayBuffer);
+                const pages = pdfDoc.getPageCount();
+                const pageSizes = [];
+                for (let i = 0; i < Math.min(pages, 5); i++) {
+                    const { width, height } = pdfDoc.getPage(i).getSize();
+                    pageSizes.push(`${Math.round(width)} × ${Math.round(height)} pt`);
+                }
+                const title = pdfDoc.getTitle() || '—';
+                const author = pdfDoc.getAuthor() || '—';
+                const subject = pdfDoc.getSubject() || '—';
+                const creator = pdfDoc.getCreator() || '—';
+                const producer = pdfDoc.getProducer() || '—';
+
+                $('pdfInfoContent').innerHTML = `
+                    <p><strong>اسم الملف:</strong> ${escapeHTML(pdfFile.name)}</p>
+                    <p><strong>الحجم:</strong> ${formatFileSize(pdfFile.size)}</p>
+                    <p><strong>عدد الصفحات:</strong> ${pages}</p>
+                    <p><strong>أبعاد الصفحات (أول 5):</strong> ${pageSizes.join('، ')}</p>
+                    <hr style="border-color:var(--glass-border);margin:0.8rem 0;">
+                    <p><strong>العنوان:</strong> ${escapeHTML(title)}</p>
+                    <p><strong>المؤلف:</strong> ${escapeHTML(author)}</p>
+                    <p><strong>الموضوع:</strong> ${escapeHTML(subject)}</p>
+                    <p><strong>المنشئ:</strong> ${escapeHTML(creator)}</p>
+                    <p><strong>المنتج:</strong> ${escapeHTML(producer)}</p>
+                `;
+                $('pdfInfoResult').style.display = 'block';
+                addToHistory('معلومات PDF', pdfFile.name);
+                showToast('تم عرض المعلومات', 'success');
+            } catch (e) {
+                showToast('فشل قراءة الملف: ' + e.message, 'error');
+            }
+            showLoading(false);
+        }
+
+        $('pdfInfoUploadArea').onclick = () => $('pdfInfoFile').click();
+        $('pdfInfoBrowseBtn').onclick = e => { e.stopPropagation(); $('pdfInfoFile').click(); };
+        $('pdfInfoFile').onchange = e => handleFile(e.target.files[0]);
+        $('doPdfInfoBtn').onclick = () => showAdBeforeAction(showInfo);
+    }
+};

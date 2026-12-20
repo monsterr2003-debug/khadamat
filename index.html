@@ -7,7 +7,7 @@
 
     <meta name="description" content="Khadamat منصة أدوات وخدمات مجانية عبر الإنترنت: تعديل وضغط وتحويل الصور، أدوات PDF، QR Code، أدوات المطورين، وغيرها. استخدم الأدوات مباشرة دون تسجيل.">
     <meta name="keywords" content="تحويل الصور, ضغط PDF, إزالة خلفية, QR Code, باركود, OCR, استخراج النص, JSON, Base64">
-    <meta name="theme-color" content="#1e5eff">
+    <meta name="theme-color" content="#4f8cff">
     <meta name="robots" content="index,follow,max-image-preview:large">
     <link rel="canonical" href="https://khadamat-tools.netlify.app/">
 
@@ -44,6 +44,12 @@
     }
     </script>
 
+    <!-- Preconnect for performance -->
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+    <link rel="preconnect" href="https://cdn.jsdelivr.net">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
     <!-- Google AdSense -->
     <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2811989436900408"
      crossorigin="anonymous"></script>
@@ -59,6 +65,7 @@
     <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/heic2any.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gif.js/0.2.0/gif.js"></script>
 
     <!-- Cropper.js -->
     <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet">
@@ -72,10 +79,17 @@
     <link rel="stylesheet" href="style.css">
     <style>
       .share-dialog-content{position:relative}
-      .share-close{position:absolute;top:10px;left:14px;border:0;background:transparent;font-size:28px;cursor:pointer}
+      .share-close{position:absolute;top:10px;left:14px;border:0;background:transparent;font-size:28px;cursor:pointer;color:var(--text);}
       .share-options{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
-      .share-options a,.share-options button{display:inline-flex;align-items:center;justify-content:center;padding:11px 16px;border:0;border-radius:10px;background:#1e5eff;color:#fff;text-decoration:none;cursor:pointer;font:inherit}
-      .share-options a:nth-child(2){background:#159b50}.share-options a:nth-child(3){background:#168bd2}
+      .share-options a,.share-options button{display:inline-flex;align-items:center;justify-content:center;padding:11px 16px;border:0;border-radius:10px;background:linear-gradient(135deg,#4f8cff,#a78bfa);color:#fff;text-decoration:none;cursor:pointer;font:inherit;font-weight:700;transition:transform 0.2s,box-shadow 0.2s;}
+      .share-options a:hover,.share-options button:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(79,140,255,0.45);}
+      .share-options a:nth-child(2){background:linear-gradient(135deg,#25d366,#1ebe5d)}
+      .share-options a:nth-child(3){background:linear-gradient(135deg,#168bd2,#0ea5e9)}
+      .share-options a:nth-child(4){background:linear-gradient(135deg,#1a1a1a,#333)}
+
+      /* احتياطي: شريط التقدم العائم — الكود ينشئه تلقائياً لكن هذا يضمن ظهوره فوق كل شيء */
+      #khadamatFloatingBar { z-index: 2147483647 !important; }
+      .khadamat-waiting { pointer-events: none !important; cursor: wait !important; }
     </style>
 </head>
 <body>
@@ -151,40 +165,18 @@
                                 <span>مباشر</span>
                             </div>
                             <div class="tv-ad-rotator" id="tvAdRotator">
-                                <div class="tv-ad-slide active">
-                                    <ins class="adsbygoogle"
-                                         style="display:block;width:100%;height:100%;"
-                                         data-ad-client="ca-pub-2811989436900408"
-                                         data-ad-slot="1234567890"
-                                         data-ad-format="auto"
-                                         data-full-width-responsive="true"></ins>
-                                    <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-                                </div>
-                                <div class="tv-ad-slide">
-                                    <ins class="adsbygoogle"
-                                         style="display:block;width:100%;height:100%;"
-                                         data-ad-client="ca-pub-2811989436900408"
-                                         data-ad-slot="1234567891"
-                                         data-ad-format="auto"
-                                         data-full-width-responsive="true"></ins>
-                                    <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-                                </div>
-                                <div class="tv-ad-slide">
-                                    <ins class="adsbygoogle"
-                                         style="display:block;width:100%;height:100%;"
-                                         data-ad-client="ca-pub-2811989436900408"
-                                         data-ad-slot="1234567892"
-                                         data-ad-format="auto"
-                                         data-full-width-responsive="true"></ins>
-                                    <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+                                <div class="tv-ad-slide active khadamat-fallback-slide" aria-label="مساحة إعلانية">
+                                    <div class="khadamat-fallback-inner">
+                                        <div class="khadamat-fallback-text"><h3>مساحة إعلانية</h3><p>ستظهر الإعلانات هنا بعد إضافة أرقام الوحدات الحقيقية من AdSense</p></div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="tv-shine"></div>
                         </div>
-                        <div class="tv-stand">
-                            <div class="tv-stand-neck"></div>
-                            <div class="tv-stand-base"></div>
-                        </div>
+                    </div>
+                    <div class="tv-stand">
+                        <div class="tv-stand-neck"></div>
+                        <div class="tv-stand-base"></div>
                     </div>
                 </div>
             </section>
@@ -248,6 +240,10 @@
                     <p id="toolDesc"></p>
                 </div>
                 <div class="tool-body" id="toolBody"></div>
+
+                <!-- شاشة الإعلانات وشريط التقدم داخل صفحة كل أداة -->
+                <div id="toolTvAdMount"></div>
+
             </div>
         </div>
 
@@ -260,11 +256,15 @@
                 </div>
                 <div class="info-body">
                     <h3>سياسة الخصوصية</h3>
-                    <p>نحن في منصة "خدمات" نحترم خصوصيتك. جميع الأدوات تعمل مباشرة في متصفحك ولا يتم رفع أي ملفات إلى أي سيرفر خارجي.</p>
+                    <p>نحن في منصة "خدمات" نحترم خصوصيتك. تتم معالجة معظم الملفات داخل متصفحك على جهازك، ولا يرفع الموقع ملفاتك إلى خادم تابع له. ومع ذلك، يتم تحميل بعض المكتبات من شبكات توصيل محتوى خارجية، كما قد تتصل خدمات الإعلانات التابعة لجهات خارجية بمتصفحك.</p>
                     <h3>البيانات التي نجمعها</h3>
-                    <p>لا نجمع أي بيانات شخصية. نستخدم التخزين المحلي (localStorage) فقط لحفظ سجل الأدوات المستخدمة على جهازك.</p>
+                    <p>لا يحتوي الموقع على حسابات مستخدمين أو قاعدة بيانات خاصة به. قد يُحفظ سجل الأدوات محلياً في متصفحك باستخدام localStorage. لا تدخل بيانات حساسة في الأدوات، وراجع سياسات الخدمات الخارجية التي يتم تحميل مكتباتها أو إعلاناتها.</p>
                     <h3>ملفات تعريف الارتباط (Cookies)</h3>
-                    <p>نستخدم Google AdSense لعرض الإعلانات، وقد يستخدمون cookies حسب سياساتهم.</p>
+                    <p>قد تستخدم Google وشركاؤها ملفات تعريف الارتباط أو تقنيات مشابهة لتقديم الإعلانات وقياسها وتخصيصها وفق إعداداتك وموقعك الجغرافي. يمكنك مراجعة إعدادات الإعلانات وسياسة خصوصية Google لمعرفة خيارات التحكم المتاحة.</p>
+                    <h3>المكتبات والخدمات الخارجية</h3>
+                    <p>يعتمد الموقع على مكتبات خارجية لتحويل الصور وملفات PDF وقراءة QR وغيرها. عند تحميل هذه المكتبات قد يتصل متصفحك بمواقع مزوديها. لا نتحكم في سياسات الخصوصية أو توافر تلك الخدمات.</p>
+                    <h3>التواصل</h3>
+                    <p>إذا تواصلت معنا عبر البريد الإلكتروني أو الهاتف أو واتساب، فستُستخدم المعلومات التي ترسلها للرد على رسالتك فقط.</p>
                 </div>
             </div>
         </div>
@@ -296,7 +296,7 @@
                 </div>
                 <div class="info-body">
                     <h3>خدمات — أدوات ذكية لحياة أسهل</h3>
-                    <p>منصة "خدمات" هي منصة متكاملة تجمع لك أكثر من 40 أداة ذكية مجانية، تعمل مباشرة في متصفحك دون الحاجة لأي تثبيت أو تسجيل.</p>
+                    <p>منصة "خدمات" هي منصة متكاملة تجمع لك 69 أداة مجانية، تعمل مباشرة في متصفحك دون الحاجة لأي تثبيت أو تسجيل.</p>
                     <h3>مميزاتنا</h3>
                     <ul>
                         <li>مجانية 100% بدون أي رسوم خفية</li>
@@ -349,6 +349,7 @@
                 <h4>روابط سريعة</h4>
                 <ul>
                     <li><a href="#" onclick="showToolsPage();return false;">الأدوات</a></li>
+                    <li><a href="tools/">دليل الأدوات الـ69</a></li>
                     <li><a href="#" onclick="showAboutPage();return false;">من نحن</a></li>
                     <li><a href="#" onclick="showPrivacyPage();return false;">سياسة الخصوصية</a></li>
                     <li><a href="#" onclick="showContactPage();return false;">اتصل بنا</a></li>
