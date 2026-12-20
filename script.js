@@ -629,11 +629,9 @@ document.addEventListener('change', (event) => {
             '<div class="tv-ad-slide khadamat-fallback-slide" aria-hidden="true">'
             + '<div class="khadamat-fallback-inner">'
             + '<div class="khadamat-fallback-text">'
-            + '<h3>مساحة إعلانية</h3>'
-            + '<p>تظهر الإعلانات هنا عند ضبط وحدات AdSense الحقيقية</p>'
             + '</div>'
             + '<span class="khadamat-fallback-cta">'
-            + '<i class="fas fa-chevron-left"></i> اكتشف مصر'
+            + '<i class="fas fa-chevron-left"></i>'
             + '</span>'
             + '</div>'
             + '</div>';
